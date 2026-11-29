@@ -221,7 +221,8 @@ int main(int argc, char** argv)
               << ", \"ap_path_vertices\": " << a.path_vertices << ", \"ap_cycles\": " << a.cycles
               << ", \"ap_cycle_vertices\": " << a.cycle_vertices << ", \"ap_patched\": " << a.patched
               << ", \"ap_seconds\": " << a.ap_seconds << ", \"patch_seconds\": " << a.patch_seconds << ", \"ap_bids\": " << a.bids
-              << ", \"ap_phases\": " << a.phases << ", \"ap_restarts\": " << a.restarts
+              << ", \"ap_phases\": " << a.phases << ", \"ap_committed\": " << (a.committed ? "true" : "false")
+              << ", \"ap_restarts\": " << a.restarts
               << ", \"ap_restart_improvements\": " << a.restart_improvements
               << ", \"patch_merged\": " << a.patch.merged << ", \"patch_lossy\": " << a.patch.lossy
               << ", \"patch_left\": " << a.patch.left << ", \"patch_extended\": " << a.patch.extended;

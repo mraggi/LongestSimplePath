@@ -143,6 +143,8 @@ void SolverOptions::apply_preset(const std::string& name)
     ap_mode = "probe";
     ap_probe_frac = 0.02;
     ap_sym_frac = 0.10;
+    ap_arc_seconds = 1.1e-5;
+    ap_commit_frac = 0.8;
     ap_time_frac = 0.40;
     ap_sym_threshold = 0.90;
     escalate_ils = true;
@@ -285,6 +287,10 @@ void SolverOptions::set(const std::string& key, const std::string& value)
         ap_probe_frac = d();
     else if (key == "ap_sym_frac")
         ap_sym_frac = d();
+    else if (key == "ap_arc_seconds")
+        ap_arc_seconds = d();
+    else if (key == "ap_commit_frac")
+        ap_commit_frac = d();
     else if (key == "ap_time_frac")
         ap_time_frac = d();
     else if (key == "ap_sym_threshold")
@@ -365,6 +371,8 @@ std::map<std::string, std::string> SolverOptions::describe() const
     m["ap_mode"] = ap_mode;
     m["ap_probe_frac"] = str(ap_probe_frac);
     m["ap_sym_frac"] = str(ap_sym_frac);
+    m["ap_arc_seconds"] = str(ap_arc_seconds);
+    m["ap_commit_frac"] = str(ap_commit_frac);
     m["ap_time_frac"] = str(ap_time_frac);
     m["ap_sym_threshold"] = str(ap_sym_threshold);
     m["ap_skip_min_edges"] = str(ap_skip_min_edges);
@@ -814,7 +822,15 @@ private:
         rep.ran = true;
         ApProbeLimits lim;
         lim.hard = deadline_;
-        if (opt_.ap_mode == "probe" && opt_.time_limit > 0)
+        // probe mode, non-symmetric graph: commit to the auction (as preset ap_pto, up to 0.9 T) if it would finish
+        // within ap_commit_frac * T even at the pessimistic cost of ap_arc_seconds per arc
+        rep.committed = opt_.ap_mode == "probe" && opt_.time_limit > 0 && !is_symmetric_trap() && opt_.ap_arc_seconds > 0
+                        && opt_.ap_arc_seconds * static_cast<double>(g_.num_edges()) <= opt_.ap_commit_frac * opt_.time_limit;
+        if (rep.committed)
+        {
+            lim.hard = stage_deadline(0.9);
+        }
+        else if (opt_.ap_mode == "probe" && opt_.time_limit > 0)
         {
             const double rem = std::max(0.0, opt_.time_limit - clock_.seconds());
             lim.bail_after_probe = is_symmetric_trap();

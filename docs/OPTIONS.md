@@ -26,7 +26,7 @@ A preset resets all algorithmic options while preserving `--time`, `--seed`, and
 **Before searching** (one pass over the arcs while loading): `ρ` = share of the positive-weight arcs `u→v` whose reverse arc `v→u` exists with the same weight. The graph counts as *symmetric* if `ρ ≥ 0.9` (`ap_sym_threshold`), no arc weight is negative, and no start vertex is given. On symmetric graphs the assignment relaxation falls apart into 2-cycles and is of little use.
 
 1. **First path** (at most 5 % of `T`, `dfs_time_frac`): guided depth-first search forward and backward. It usually stops much earlier, when it stops improving.
-2. **Assignment probe** (`ap_mode=probe`): the auction runs freely for 2 % of `T` (`ap_probe_frac`, at least 2 ms). On small and medium graphs it finishes inside this window. Otherwise:
+2. **Assignment relaxation.** *Small enough for the time limit:* on a non-symmetric graph, if the auction would finish within 80 % of `T` (`ap_commit_frac`) even at a pessimistic 11 µs per arc (`ap_arc_seconds`, the slowest per-arc time on the main benchmark on our machine; set it to 0 to disable), it is run to the end like `ap_pto`, up to 90 % of `T`. *Otherwise, a probe* (`ap_mode=probe`): the auction runs freely for 2 % of `T` (`ap_probe_frac`, at least 2 ms). On small and medium graphs it finishes inside this window. Otherwise:
    * on a symmetric graph it may use up to 10 % of `T` (`ap_sym_frac`), and is abandoned as soon as, after its second phase or later, the remaining phases would not end within that (at the duration of the last phase each);
    * on other graphs it continues while it looks affordable: it is abandoned if its first ε-scaling phase alone takes more than `0.4·T / max(2, P/2)` (`P` = predicted number of phases), if the time per finished phase extrapolates to more than `1.8 × 0.4·T`, or if it reaches `0.4·T` (`ap_time_frac`) before half of the phases are done; once half are done it may run until `0.65·T`.
 
@@ -72,6 +72,7 @@ The column gives the value under `--preset pto_contest`; the presets `auto`, `ap
 | `ils_keep`, `ils_dfs_steps` | 0.5, 0 | ILS perturbation |
 | `init_path` | (none) | ILS: file with a starting path (original vertex ids, whitespace-separated); used if it is a valid path (starting at `--source` if given) better than the DFS start. |
 | `ap_init`, `ap_mode` | 0, `off` | ILS assignment opening (`probe`, `auto`, `always`, `off`; preset `auto` uses `probe`, preset `ap_pto` uses `always`, preset `pto_ils` uses `off`) |
+| `ap_arc_seconds`, `ap_commit_frac` | 0 (`auto`: 1.1e-5), 0.8 | `ap_mode=probe`: run the auction to the end if `ap_arc_seconds` × arcs ≤ `ap_commit_frac` × `--time` (non-symmetric graphs) |
 | `ap_probe_frac`, `ap_sym_frac`, `ap_time_frac` | 0.02, 0.10, 0.40 | `ap_mode=probe`: free probe, limit on symmetric graphs, and soft cap, as fractions of `--time` (`<=0` or `>=1` on `ap_time_frac`: full budget) |
 | `ap_sym_threshold`, `ap_skip_min_edges` | 0.90, 50000 | positive-arc symmetry threshold (for `probe` and `auto`) and minimum edge count (for static `ap_mode=auto`) |
 | `dfs_first`, `dfs_time_frac` | 0, 0.05 | run initial quick DFS safety net before AP (`auto`: 1), capped at `dfs_time_frac * time` (extended up to $0.25 \cdot T$ if AP is skipped or collapses into symmetric 2-cycles) |

@@ -61,6 +61,10 @@ struct SolverOptions
     std::string ap_mode = "off";             // off | probe | auto | always ("probe" uses online timed probe + velocity extrapolation)
     double ap_probe_frac = 0.02;             // probe mode: initial free probe fraction of time_limit (e.g. 2%)
     double ap_sym_frac = 0.10;               // probe mode: on symmetric graphs, the auction must finish within this fraction
+    double ap_arc_seconds = 0;               // probe mode: pessimistic auction time per arc (0: never commit; auto: 1.1e-5,
+                                             // the slowest per-arc time on the main benchmark on the authors' machine)
+    double ap_commit_frac = 0.8;             // probe mode, non-symmetric graph: run the auction like ap_pto (up to 0.9 T) if
+                                             // ap_arc_seconds * arcs <= ap_commit_frac * T
     double ap_time_frac = 1.0;               // max fraction of time_limit allotted to solve_ap (<=0 or >=1: full time_limit)
     double ap_sym_threshold = 0.90;          // probe/auto mode: symmetry ratio >= this marks graph as symmetric 2-cycle regime
     std::size_t ap_skip_min_edges = 50000;   // auto mode (static): below this edge count AP takes milliseconds, so run it anyway
@@ -106,6 +110,7 @@ struct ApReport
 {
     bool ran = false;
     bool skipped = false;           // true when AP was skipped or bailed out after probe
+    bool committed = false;         // probe mode: the graph was small enough for the time limit to run the auction to the end
     bool solved = false;            // false if the deadline expired during the auction
     int restarts = 0;               // perturbed-AP multistart solves completed during ILS
     int restart_improvements = 0;   // times a perturbed-AP restart improved the global incumbent
