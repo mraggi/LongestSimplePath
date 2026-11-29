@@ -94,6 +94,10 @@ int cmd_ap(const lsp::Digraph& input, lsp::Vertex source, const std::string& pat
               << ", \"ap_cycles\": " << ap.cycles.size() << ", \"ap_cycle_vertices\": " << cv << ", \"patched\": " << chk.recomputed
               << ", \"check\": \"" << (chk.ok ? std::string("ok") : json_escape(chk.message)) << "\", \"ap_seconds\": " << t1
               << ", \"patch_seconds\": " << t2 << ", \"ap_bids\": " << ap.bids << ", \"ap_phases\": " << ap.phases
+              << ", \"ap_phases_planned\": " << ap.phases_planned << ", \"ap_phase_end_seconds\": [";
+    for (std::size_t k = 0; k < ap.phase_end_seconds.size(); ++k)
+        std::cout << (k ? ", " : "") << ap.phase_end_seconds[k];
+    std::cout << "]"
               << ", \"patch_merged\": " << ps.merged << ", \"patch_lossy\": " << ps.lossy << ", \"patch_left\": " << ps.left
               << ", \"patch_extended\": " << ps.extended << "}\n";
     if (!path_out.empty())

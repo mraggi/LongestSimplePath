@@ -26,15 +26,20 @@ struct ApSolution
     std::vector<std::vector<Vertex>> cycles;  // the other cycles of length >= 2, each in cycle order
     std::int64_t bids = 0;                    // auction work
     int phases = 0;                           // epsilon-scaling phases
+    int phases_planned = 0;                   // epsilon-scaling phases of a complete solve
+    std::vector<double> phase_end_seconds;    // time at which each completed phase ended
 };
 
 struct ApProbeLimits
 {
     Deadline probe = Deadline::never();       // initial free probe window (e.g. 0.02 * T)
+    double probe_seconds = 0;                 // length of the probe window (for the prediction of bail_after_probe)
     double soft_seconds = 0;                  // soft cap for non-final phases (0 = disabled)
     Deadline final_phase = Deadline::never(); // cap once the final eps == 1 phase is reached
     Deadline hard = Deadline::never();        // overall hard deadline
-    bool bail_after_probe = false;            // if true (symmetric graph), stop if not solved within `probe`
+    bool bail_after_probe = false;            // if true (symmetric graph), stop if not solved within `probe`, or as soon as,
+                                              // after the second phase or later, the remaining phases (at the duration of
+                                              // the last one each) would not end within it
 };
 
 // Solves the AP with probe/velocity limits and optional random weight perturbation (`rng != nullptr`

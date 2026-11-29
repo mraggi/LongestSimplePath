@@ -27,11 +27,11 @@ A preset resets all algorithmic options while preserving `--time`, `--seed`, and
 
 1. **First path** (at most 5 % of `T`, `dfs_time_frac`): guided depth-first search forward and backward. It usually stops much earlier, when it stops improving.
 2. **Assignment probe** (`ap_mode=probe`): the auction runs freely for 2 % of `T` (`ap_probe_frac`, at least 2 ms). On small and medium graphs it finishes inside this window. Otherwise:
-   * on a symmetric graph it is abandoned at the end of the probe;
+   * on a symmetric graph it may use up to 10 % of `T` (`ap_sym_frac`), and is abandoned as soon as, after its second phase or later, the remaining phases would not end within that (at the duration of the last phase each);
    * on other graphs it continues while it looks affordable: it is abandoned if its first ε-scaling phase alone takes more than `0.4·T / max(2, P/2)` (`P` = predicted number of phases), if the time per finished phase extrapolates to more than `1.8 × 0.4·T`, or if it reaches `0.4·T` (`ap_time_frac`) before half of the phases are done; once half are done it may run until `0.65·T`.
 
    If it finishes, its value is a certified upper bound (the search stops as soon as a path reaches it) and its cycles are patched into a path.
-3. **Starting point**: the patched path if it is heavier than the DFS path, unless the graph is symmetric and more than half of the cycle vertices lie on 2-cycles. Otherwise, if the DFS was cut short at 5 % of `T`, it continues for up to another 25 % of `T`.
+3. **Starting point**: the heavier of the patched path and the DFS path. If it is the DFS path and the DFS was cut short at 5 % of `T`, the DFS continues for up to another 25 % of `T`.
 4. **Local search until `T`** (or until a path reaches the bound). Each round keeps a piece of the current path, regrows it by DFS at both ends and improves it by gap openings. Let `k` be the number of rounds since the best path last improved:
    * the kept piece is 50 % of the path while it improves; when it stagnates, it cycles through 75 %, 30 %, 85 %, 15 %, 50 % (`escalate_ils`), alternating gentle and drastic changes;
    * every 3rd stagnant round, if the relaxation was useful (solved, graph not symmetric, patched path at least ¼ of the best path or negative weights present), it re-solves the assignment problem with randomly perturbed weights (0–25 % jitter), patches it, and continues from that path (`ap_restarts`). This is skipped if such restarts have already used 20 % of the elapsed time, or if the first auction took more than 5 % of the remaining time;
@@ -72,7 +72,7 @@ The column gives the value under `--preset pto_contest`; the presets `auto`, `ap
 | `ils_keep`, `ils_dfs_steps` | 0.5, 0 | ILS perturbation |
 | `init_path` | (none) | ILS: file with a starting path (original vertex ids, whitespace-separated); used if it is a valid path (starting at `--source` if given) better than the DFS start. |
 | `ap_init`, `ap_mode` | 0, `off` | ILS assignment opening (`probe`, `auto`, `always`, `off`; preset `auto` uses `probe`, preset `ap_pto` uses `always`, preset `pto_ils` uses `off`) |
-| `ap_probe_frac`, `ap_time_frac` | 0.02, 0.40 | free timed probe fraction and soft time-cap fraction for `ap_mode=probe` (`<=0` or `>=1` on `ap_time_frac`: full budget) |
+| `ap_probe_frac`, `ap_sym_frac`, `ap_time_frac` | 0.02, 0.10, 0.40 | `ap_mode=probe`: free probe, limit on symmetric graphs, and soft cap, as fractions of `--time` (`<=0` or `>=1` on `ap_time_frac`: full budget) |
 | `ap_sym_threshold`, `ap_skip_min_edges` | 0.90, 50000 | positive-arc symmetry threshold (for `probe` and `auto`) and minimum edge count (for static `ap_mode=auto`) |
 | `dfs_first`, `dfs_time_frac` | 0, 0.05 | run initial quick DFS safety net before AP (`auto`: 1), capped at `dfs_time_frac * time` (extended up to $0.25 \cdot T$ if AP is skipped or collapses into symmetric 2-cycles) |
 | `escalate_ils`, `ap_restarts` | 0, 0 | multi-scale ILS window schedule + fresh DFS restarts (`auto`: 1), and stagnation-triggered randomized/perturbed-AP + cycle-patching restarts (`auto`: 1) |

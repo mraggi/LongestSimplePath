@@ -127,6 +127,7 @@ ApSolution solve_ap_probed(const Digraph& g, Vertex source, const ApProbeLimits&
     int total_phases = 1;
     for (I64 e = eps; e > 1; e = std::max<I64>(1, e / theta))
         ++total_phases;
+    res.phases_planned = total_phases;
 
     for (;;)
     {
@@ -220,8 +221,18 @@ ApSolution solve_ap_probed(const Digraph& g, Vertex source, const ApProbeLimits&
             owner[ju] = i;
             assigned[static_cast<std::size_t>(i)] = j1;
         }
+        res.phase_end_seconds.push_back(sw.seconds());
         if (eps == 1)
             break;
+        if (const auto k = res.phase_end_seconds.size(); limits.bail_after_probe && limits.probe_seconds > 0 && k >= 2)
+        {
+            const double last = res.phase_end_seconds[k - 1] - res.phase_end_seconds[k - 2];
+            if (res.phase_end_seconds.back() + static_cast<double>(total_phases - static_cast<int>(k)) * last > limits.probe_seconds)
+            {
+                res.aborted_probe = true;
+                return res;
+            }
+        }
         if (limits.probe.expired() && limits.soft_seconds > 0)
         {
             const double el = sw.seconds();

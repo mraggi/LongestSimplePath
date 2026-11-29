@@ -60,6 +60,7 @@ struct SolverOptions
     bool ap_init = false;                    // ils: enable the assignment-relaxation opening (governed by ap_mode)
     std::string ap_mode = "off";             // off | probe | auto | always ("probe" uses online timed probe + velocity extrapolation)
     double ap_probe_frac = 0.02;             // probe mode: initial free probe fraction of time_limit (e.g. 2%)
+    double ap_sym_frac = 0.10;               // probe mode: on symmetric graphs, the auction must finish within this fraction
     double ap_time_frac = 1.0;               // max fraction of time_limit allotted to solve_ap (<=0 or >=1: full time_limit)
     double ap_sym_threshold = 0.90;          // probe/auto mode: symmetry ratio >= this marks graph as symmetric 2-cycle regime
     std::size_t ap_skip_min_edges = 50000;   // auto mode (static): below this edge count AP takes milliseconds, so run it anyway

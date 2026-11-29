@@ -426,22 +426,11 @@ TEST(Options, PresetsKeepTimeSeedAndSource)
     }
 }
 
-TEST(Options, OldPresetNamesAreRejectedWithTheNewName)
+TEST(Options, UnknownPresetsAreRejected)
 {
     SolverOptions o;
-    for (const std::string old : {"new", "newap", "2018"})
-    {
-        try
-        {
-            o.apply_preset(old);
-            FAIL() << old << " should be rejected";
-        }
-        catch (const std::invalid_argument& e)
-        {
-            EXPECT_NE(std::string(e.what()).find("renamed"), std::string::npos) << e.what();
-        }
-    }
-    EXPECT_THROW(o.apply_preset("nonsense"), std::invalid_argument);
+    for (const std::string p : {"nonsense", "new", "newap", "2018"})
+        EXPECT_THROW(o.apply_preset(p), std::invalid_argument) << p;
 }
 
 TEST(Options, DefaultIsAutoWithTimeLimit)
@@ -630,7 +619,7 @@ TEST(AP, PatchingMergesCyclesIntoOnePathOnLargerGraphs)
     }
 }
 
-TEST(Solver, NewApPresetIsValidAndProvenOptimalOnlyWhenOptimal)
+TEST(Solver, ApPtoPresetIsValidAndProvenOptimalOnlyWhenOptimal)
 {
     Rng rng(17);
     int proven = 0;

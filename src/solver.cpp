@@ -96,8 +96,6 @@ SolverOptions::SolverOptions() : SolverOptions(Base2018{})
 
 void SolverOptions::apply_preset(const std::string& name)
 {
-    if (name == "new" || name == "newap" || name == "2018") // renamed on 2026-11-29
-        throw std::invalid_argument("unknown preset: " + name + " (renamed: new -> pto_ils, newap -> ap_pto, 2018 -> pto_contest)");
     if (name != "pto_contest" && name != "pto_ils" && name != "ap_pto" && name != "auto")
         throw std::invalid_argument("unknown preset: " + name + " (presets: auto, ap_pto, pto_ils, pto_contest)");
     // a preset resets the algorithmic options but keeps the run parameters
@@ -144,6 +142,7 @@ void SolverOptions::apply_preset(const std::string& name)
     ap_init = true;
     ap_mode = "probe";
     ap_probe_frac = 0.02;
+    ap_sym_frac = 0.10;
     ap_time_frac = 0.40;
     ap_sym_threshold = 0.90;
     escalate_ils = true;
@@ -284,6 +283,8 @@ void SolverOptions::set(const std::string& key, const std::string& value)
     }
     else if (key == "ap_probe_frac")
         ap_probe_frac = d();
+    else if (key == "ap_sym_frac")
+        ap_sym_frac = d();
     else if (key == "ap_time_frac")
         ap_time_frac = d();
     else if (key == "ap_sym_threshold")
@@ -363,6 +364,7 @@ std::map<std::string, std::string> SolverOptions::describe() const
     m["ap_init"] = str(ap_init);
     m["ap_mode"] = ap_mode;
     m["ap_probe_frac"] = str(ap_probe_frac);
+    m["ap_sym_frac"] = str(ap_sym_frac);
     m["ap_time_frac"] = str(ap_time_frac);
     m["ap_sym_threshold"] = str(ap_sym_threshold);
     m["ap_skip_min_edges"] = str(ap_skip_min_edges);
@@ -815,9 +817,11 @@ private:
         if (opt_.ap_mode == "probe" && opt_.time_limit > 0)
         {
             const double rem = std::max(0.0, opt_.time_limit - clock_.seconds());
-            const double psec = std::min(rem, std::max(0.002, opt_.ap_probe_frac * opt_.time_limit));
-            lim.probe = Deadline::in(psec);
             lim.bail_after_probe = is_symmetric_trap();
+            const double frac = lim.bail_after_probe ? opt_.ap_sym_frac : opt_.ap_probe_frac;
+            const double psec = std::min(rem, std::max(0.002, frac * opt_.time_limit));
+            lim.probe = Deadline::in(psec);
+            lim.probe_seconds = psec;
             if (opt_.ap_time_frac > 0 && opt_.ap_time_frac < 1.0)
             {
                 lim.soft_seconds = std::min(rem, opt_.ap_time_frac * opt_.time_limit);
@@ -842,14 +846,8 @@ private:
         rep.bound_global = bound_global_;
         rep.path_vertices = ap.path.size();
         rep.cycles = ap.cycles.size();
-        std::size_t two_cycle_verts = 0;
         for (const auto& c : ap.cycles)
-        {
             rep.cycle_vertices += c.size();
-            if (c.size() == 2)
-                two_cycle_verts += 2;
-        }
-        ap_2cycle_soup_ = is_symmetric_trap() && rep.cycle_vertices > 0 && (2 * two_cycle_verts > rep.cycle_vertices);
         if (ap.certified && bound_global_)
             bound_ = ap.bound;
         Stopwatch sp;
@@ -915,8 +913,7 @@ private:
             if (!ip.empty() && path_value(ip) > path_value(cur))
                 cur = std::move(ip);
         }
-        const bool use_ap_seed = !ap_path.empty() && !(opt_.ap_mode == "probe" && ap_2cycle_soup_)
-                                 && path_value(ap_path) > path_value(cur);
+        const bool use_ap_seed = !ap_path.empty() && path_value(ap_path) > path_value(cur);
         if (use_ap_seed)
         {
             cur = std::move(ap_path);
@@ -1310,7 +1307,6 @@ private:
     SccInfo scc_;
     double sym_ratio_ = 0;
     bool has_negative_ = false;
-    bool ap_2cycle_soup_ = false;
     double ap_restart_seconds_ = 0;
     SolveResult res_;
     std::vector<Vertex> best_;
