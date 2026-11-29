@@ -123,7 +123,7 @@ The exact rules and their options are in [`docs/OPTIONS.md`](docs/OPTIONS.md#the
 
 ## Benchmarks
 
-[`benchmarks/`](benchmarks/README.md) has the generators of the benchmark instances (with hashes to check them) and the runner that runs and verifies the experiments.
+[`benchmarks/`](benchmarks/README.md) has the generators of the benchmark instances (with hashes to check them), the runner that runs and verifies the experiments, and the best values known for every instance, with stored paths for the records.
 
 ## References
 

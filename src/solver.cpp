@@ -822,13 +822,13 @@ private:
         rep.ran = true;
         ApProbeLimits lim;
         lim.hard = deadline_;
-        // probe mode, non-symmetric graph: commit to the auction (as preset ap_pto, up to 0.9 T) if it would finish
+        // probe mode, non-symmetric graph: commit to the auction (run it to the end, as preset ap_pto) if it would finish
         // within ap_commit_frac * T even at the pessimistic cost of ap_arc_seconds per arc
         rep.committed = opt_.ap_mode == "probe" && opt_.time_limit > 0 && !is_symmetric_trap() && opt_.ap_arc_seconds > 0
                         && opt_.ap_arc_seconds * static_cast<double>(g_.num_edges()) <= opt_.ap_commit_frac * opt_.time_limit;
         if (rep.committed)
         {
-            lim.hard = stage_deadline(0.9);
+            // no limit but the time limit
         }
         else if (opt_.ap_mode == "probe" && opt_.time_limit > 0)
         {

@@ -41,3 +41,7 @@ python3 benchmarks/run.py benchmarks/specs/main.json [--jobs k] [--dry]
 A spec lists the instances (names or `@family:<family>`), seeds, time limit and methods (`lsp solve` arguments). Each run is checked by the independent checker `scripts/pathcheck.py` and appended as one JSON line to `benchmarks/results/<name>/runs.jsonl`. Interrupted experiments resume where they stopped. The runner copies `build/lsp` into `benchmarks/results/<name>/bin/` at the start, so rebuilding during an experiment does not affect it. Optional spec fields: `"cpus"` (pin each run to one CPU), `"memmax"` (memory limit per run), `"store_paths"` (keep the verified paths).
 
 `specs/` has the main benchmark (60 s), the rooted variant, long runs (600 s), the open Go boards (600 s), the large graphs (120 s) and the held-out graphs, each with the presets `auto`, `ap_pto` and `pto_ils`.
+
+## Best known values
+
+`best_known.tsv` gives, for every instance, the heaviest path known, the best upper bound known, where each comes from (the literature, this program, CP-SAT, the assignment relaxation, the condensation of the graph), and whether the instance is solved. When the column `path` is filled, the path is stored in `certificates/` (gzipped, whitespace-separated vertex ids) and can be checked with `scripts/pathcheck.py`.
