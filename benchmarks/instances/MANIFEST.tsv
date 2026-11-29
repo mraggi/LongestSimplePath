@@ -1,0 +1,56 @@
+name	family	n	m	weighted	source	known	sha256_16
+chengyu	literature	4938	27417	no			997d3440981dc1ee
+ca_grqc	literature	5242	28980	no			55872d395fb0ee3d
+gnutella04	literature	10876	39994	no			b6be32a7be3b9b07
+gnutella06	literature	8717	31525	no			8fa24b9318b5140c
+bitcoin_alpha	literature	3783	24186	yes			df5c543519e2ac36
+bitcoin_otc	literature	5881	35592	yes			6f7f957ad6c8d5e8
+oracle_movies	literature	13313	105619	yes			5ac157342259c526
+taio_broughton	literature	134	268	yes			fd7f367f79adcd2b
+taio_cumberland	literature	74	146	yes			5d38bb3007829051
+go_2097151	go	2059	10206	no	0	882	826adddb6ac7a48b
+go_268435455	go	6305	34992	no	0	2032	909c0fb4f646e497
+go_33150580	go	5865	33504	no	0	1560	fd47a64fbe81beda
+go_6466304	go	3457	22464	no	0	3256	d99e3171b303f0f6
+go_2168480	go	2401	16320	no	0	2400	7453c873ed3dda72
+go_272804608	go	6649	50592	no	0	6648	46e8bcfd561cd1ac
+go_68719476735	go	19171	118098	no	0	4590	5af411140154e4e2
+go_816133056	go	12675	86200	no	0	[4692,4810]	d3c21e9305659b64
+go_816140800	go	9577	69984	no	0	[9230,9264]	82ee91783a85ae08
+go_820437760	go	12305	85384	no	0	[6333,6562]	179e6fc9e60d7450
+go_830985889	go	14715	96876	no	0	[3253,3638]	040e8d0c71d1a579
+go_1932875168	go	16387	105516	no	0	[3215,3378]	74ff769e29ef665c
+go_1932908036	go	15579	102576	no	0	[3796,3920]	57530b75dcc4d14c
+go_4076070560	go	17923	113076	no	0	[3343,3402]	b80899ca11914cc2
+go_4135458444	go	17767	112572	no	0	[3140,3276]	a66ee402bfe90b18
+er3_u_2000	erdos-renyi	2000	5989	no			2ece0e3f32b05743
+er8_u_2000	erdos-renyi	2000	15967	no			a5e7b7584dbf7b04
+planted4_u_2000	planted-hamiltonian	2000	7987	no		1999	03f7a4eea6a10124
+rgg8_u_2000	random-geometric	2000	15584	no			d08b32066c5b289a
+grid_u_50x50	grid-maze	2012	6342	no			f8e36f170ce582e9
+ba3_u_2000	scale-free	2000	6581	no			3791875b247d7b93
+dagback_u_2000	dag-plus-back-arcs	2000	5890	no			77e05ba2353e278e
+er3_w_2000	erdos-renyi	2000	5989	yes			fbf2140c7f6c6c53
+er8_w_2000	erdos-renyi	2000	15967	yes			f71974c410cf0424
+planted4_w_2000	planted-hamiltonian	2000	7987	yes			24af74208c554f95
+rgg8_w_2000	random-geometric	2000	15584	yes			80782c93de090e69
+grid_w_50x50	grid-maze	2012	6342	yes			64dbdf6251186bbb
+ba3_w_2000	scale-free	2000	6581	yes			234ec995e631d872
+dagback_w_2000	dag-plus-back-arcs	2000	5890	yes			c66c1c862d2beb2b
+er3_u_20000	erdos-renyi	20000	59996	no			f3970e7c4125ea92
+er8_u_20000	erdos-renyi	20000	159960	no			efa85ae37dad5b02
+planted4_u_20000	planted-hamiltonian	20000	79989	no		19999	49f01c1f857cf442
+rgg8_u_20000	random-geometric	20000	159020	no			0848542fd12fa0cb
+grid_u_158x158	grid-maze	19931	63256	no			ac5834b5e075dbb7
+ba3_u_20000	scale-free	20000	65928	no			bc5637dbfe22206e
+dagback_u_20000	dag-plus-back-arcs	20000	59363	no			ae23eb2e9433bd02
+er3_w_20000	erdos-renyi	20000	59996	yes			60bd52eb76a7d3a2
+er8_w_20000	erdos-renyi	20000	159960	yes			bbb1ec4b89f97f93
+planted4_w_20000	planted-hamiltonian	20000	79989	yes			37e9ddc6f16820c8
+rgg8_w_20000	random-geometric	20000	159020	yes			32214bc2f48c0499
+grid_w_158x158	grid-maze	19931	63256	yes			3823b726f5163335
+ba3_w_20000	scale-free	20000	65928	yes			1259590511b274a0
+dagback_w_20000	dag-plus-back-arcs	20000	59363	yes			2d43fc035964d010
+er3_u_200000	erdos-renyi	200000	599988	no			7bf9e13f3a814e12
+planted4_u_200000	planted-hamiltonian	200000	799990	no		199999	bcdd7a85fc6113b9
+grid_u_500x500	grid-maze	199979	638572	no			2089ddee7008c6f3

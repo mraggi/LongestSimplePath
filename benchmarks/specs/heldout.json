@@ -1,0 +1,35 @@
+{
+ "name": "heldout",
+ "time": 60,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "jobs": 26,
+ "comment": "28 graphs drawn from the synthetic generators with a seed not used for the main benchmark, 60 s.",
+ "instances": [
+  "@family:heldout-erdos-renyi",
+  "@family:heldout-planted-hamiltonian",
+  "@family:heldout-random-geometric",
+  "@family:heldout-grid-maze",
+  "@family:heldout-scale-free",
+  "@family:heldout-dag-plus-back-arcs"
+ ],
+ "methods": {
+  "auto": [
+   "--preset",
+   "auto"
+  ],
+  "ap_pto": [
+   "--preset",
+   "ap_pto"
+  ],
+  "pto_ils": [
+   "--preset",
+   "pto_ils"
+  ]
+ }
+}

@@ -18,14 +18,30 @@ namespace lsp {
 
 struct ApSolution
 {
-    bool solved = false;                      // false if the deadline expired first
+    bool solved = false;                      // false if a deadline or probe rule stopped the auction first
+    bool aborted_probe = false;               // true if stopped early by symmetry probe or velocity extrapolation
     bool certified = false;                   // optimality certified by the auction prices (dual bound)
-    Weight bound = 0;                         // optimal AP value: upper bound on every simple path
+    Weight bound = 0;                         // optimal AP value: upper bound on every simple path (when unperturbed)
     std::vector<Vertex> path;                 // the cycle through D, without D
     std::vector<std::vector<Vertex>> cycles;  // the other cycles of length >= 2, each in cycle order
     std::int64_t bids = 0;                    // auction work
     int phases = 0;                           // epsilon-scaling phases
 };
+
+struct ApProbeLimits
+{
+    Deadline probe = Deadline::never();       // initial free probe window (e.g. 0.02 * T)
+    double soft_seconds = 0;                  // soft cap for non-final phases (0 = disabled)
+    Deadline final_phase = Deadline::never(); // cap once the final eps == 1 phase is reached
+    Deadline hard = Deadline::never();        // overall hard deadline
+    bool bail_after_probe = false;            // if true (symmetric graph), stop if not solved within `probe`
+};
+
+// Solves the AP with probe/velocity limits and optional random weight perturbation (`rng != nullptr`
+// adds sub-unit random tie-breaking plus multiplicative +/-`noise` jitter for multistart cycle patching;
+// `certified` is only set when `rng == nullptr`).
+ApSolution solve_ap_probed(const Digraph& g, Vertex source, const ApProbeLimits& limits,
+                           Rng* rng = nullptr, double noise = 0.0);
 
 // Solves the AP exactly with an epsilon-scaling forward auction (Bertsekas) on integer benefits
 // scaled by (#rows + 1), so that the final phase (epsilon = 1) is optimal. The optimality is also

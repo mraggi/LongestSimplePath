@@ -2,7 +2,7 @@
 //
 //   lsp solve GRAPH [--format F] [--preset P] [--method M] [--time T] [--seed S] [--source V]
 //                   [--set key=value]... [--path-out FILE] [--print-path]
-//   (default: preset newap, 10 s; --time 0 = no limit)
+//   (default: preset auto, 10 s; --time 0 = no limit)
 //   lsp info  GRAPH [--format F]
 //   lsp convert GRAPH OUT [--format F]      (writes the 0-based edge-list format)
 //
@@ -18,9 +18,9 @@ namespace {
 void usage()
 {
     std::cerr << "usage:\n"
-                 "  lsp solve GRAPH [--format F] [--preset newap|new|2018] [--method classic|ils|rdfs|greedy|gamm] [--time T] [--seed S]\n"
+                 "  lsp solve GRAPH [--format F] [--preset auto|ap_pto|pto_ils|pto_contest] [--method classic|ils|rdfs|greedy|gamm] [--time T] [--seed S]\n"
                  "            [--source V] [--set key=value]... [--path-out FILE] [--print-path]\n"
-                 "            (defaults: --preset newap --time 10 --seed 1; --time 0 = no limit)\n"
+                 "            (defaults: --preset auto --time 10 --seed 1; --time 0 = no limit)\n"
                  "  lsp info GRAPH [--format F]\n"
                  "  lsp ap GRAPH [--format F] [--source V] [--path-out FILE]   (assignment bound + patched path only)\n"
                  "  lsp convert GRAPH OUT [--format F]\n";
@@ -198,6 +198,7 @@ int main(int argc, char** argv)
         auto& o = std::cout;
         o << "{\"graph\": \"" << json_escape(file) << "\", \"n\": " << g.num_vertices() << ", \"m\": " << g.num_edges()
           << ", \"work_n\": " << res.work_vertices << ", \"work_m\": " << res.work_edges
+          << ", \"sym_ratio\": " << res.sym_ratio << ", \"has_negative\": " << (res.has_negative ? "true" : "false")
           << ", \"value\": " << res.best.value << ", \"num_vertices_path\": " << res.best.vertices.size()
           << ", \"check\": \"" << (chk.ok ? std::string("ok") : json_escape(chk.message)) << "\""
           << ", \"read_seconds\": " << read_seconds << ", \"preprocess_seconds\": " << res.preprocess_seconds
@@ -206,6 +207,8 @@ int main(int argc, char** argv)
           << ", \"open_improvements\": " << res.open.improvements << ", \"dp_vertices\": " << res.open.dp_vertices
           << ", \"sort_ops\": " << res.open.sort_ops << ", \"pto_searches\": " << res.pto_searches
           << ", \"restarts\": " << res.restarts;
+        if (res.ap.skipped)
+            o << ", \"ap_skipped\": true";
         if (res.ap.ran)
         {
             const auto& a = res.ap;
@@ -214,7 +217,9 @@ int main(int argc, char** argv)
               << ", \"ap_path_vertices\": " << a.path_vertices << ", \"ap_cycles\": " << a.cycles
               << ", \"ap_cycle_vertices\": " << a.cycle_vertices << ", \"ap_patched\": " << a.patched
               << ", \"ap_seconds\": " << a.ap_seconds << ", \"patch_seconds\": " << a.patch_seconds << ", \"ap_bids\": " << a.bids
-              << ", \"ap_phases\": " << a.phases << ", \"patch_merged\": " << a.patch.merged << ", \"patch_lossy\": " << a.patch.lossy
+              << ", \"ap_phases\": " << a.phases << ", \"ap_restarts\": " << a.restarts
+              << ", \"ap_restart_improvements\": " << a.restart_improvements
+              << ", \"patch_merged\": " << a.patch.merged << ", \"patch_lossy\": " << a.patch.lossy
               << ", \"patch_left\": " << a.patch.left << ", \"patch_extended\": " << a.patch.extended;
         }
         o << ", \"proven_optimal\": " << (res.proven_optimal ? "true" : "false") << ", \"options\": {";

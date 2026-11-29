@@ -1,0 +1,29 @@
+name	family	n	m	weighted	source	known	sha256_16
+er3_u_2000_h	heldout-erdos-renyi	2000	5994	no			e45d7d43b963d4cf
+er8_u_2000_h	heldout-erdos-renyi	2000	15957	no			754ebb18a5fba4d0
+planted4_u_2000_h	heldout-planted-hamiltonian	2000	7987	no		1999	3b2e6d9f903bbfed
+rgg8_u_2000_h	heldout-random-geometric	2000	15244	no			f1bb798ec1b3b3d8
+grid_u_50x50_h	heldout-grid-maze	2031	6442	no			a7857835262a2f5f
+ba3_u_2000_h	heldout-scale-free	2000	6589	no			0cdd6886908e4665
+dagback_u_2000_h	heldout-dag-plus-back-arcs	2000	5909	no			213c2a394ae1214f
+er3_w_2000_h	heldout-erdos-renyi	2000	5994	yes			bf3d7bf93d6ba71e
+er8_w_2000_h	heldout-erdos-renyi	2000	15957	yes			547100dd8d95cf75
+planted4_w_2000_h	heldout-planted-hamiltonian	2000	7987	yes			9a9776fd28cc7e03
+rgg8_w_2000_h	heldout-random-geometric	2000	15244	yes			f570c152d992ae39
+grid_w_50x50_h	heldout-grid-maze	2031	6442	yes			96ddfa716f2e8474
+ba3_w_2000_h	heldout-scale-free	2000	6589	yes			d2ff816de323dc42
+dagback_w_2000_h	heldout-dag-plus-back-arcs	2000	5909	yes			76566c22e4f63e43
+er3_u_20000_h	heldout-erdos-renyi	20000	59994	no			c077ce1c1c392f96
+er8_u_20000_h	heldout-erdos-renyi	20000	159959	no			2f3a5b35186a0ce3
+planted4_u_20000_h	heldout-planted-hamiltonian	20000	79991	no		19999	d539cb8d0f51fe0c
+rgg8_u_20000_h	heldout-random-geometric	20000	158544	no			126c515f7feddf84
+grid_u_158x158_h	heldout-grid-maze	19918	63074	no			672afa7f14c6db32
+ba3_u_20000_h	heldout-scale-free	20000	66152	no			681cecafc1587f67
+dagback_u_20000_h	heldout-dag-plus-back-arcs	20000	59331	no			336782af1099809d
+er3_w_20000_h	heldout-erdos-renyi	20000	59994	yes			874fbbe4bc455f0f
+er8_w_20000_h	heldout-erdos-renyi	20000	159959	yes			a48331f1e4f9cb19
+planted4_w_20000_h	heldout-planted-hamiltonian	20000	79991	yes			c3ee1850192e86fa
+rgg8_w_20000_h	heldout-random-geometric	20000	158544	yes			a73ca2668c31e64c
+grid_w_158x158_h	heldout-grid-maze	19918	63074	yes			0506578978d1dbed
+ba3_w_20000_h	heldout-scale-free	20000	66152	yes			0b9ef70c8b3f0adf
+dagback_w_20000_h	heldout-dag-plus-back-arcs	20000	59331	yes			a91f9dece09db629

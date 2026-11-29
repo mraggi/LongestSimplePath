@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 compile_commands.json
 .cache/
+benchmarks/instances/*
+!benchmarks/instances/MANIFEST*.tsv
+benchmarks/results/
+benchmarks/external/

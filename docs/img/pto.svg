@@ -1,0 +1,56 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='880' height='490' viewBox='0 0 880 490'>
+<defs><marker id='ah-black' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#1a1a1a'/></marker><marker id='ah-gray' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#8a8a8a'/></marker><marker id='ah-red' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='ah-blue' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#1f5fbf'/></marker></defs>
+<rect x='0' y='0' width='880' height='490' rx='10' fill='#ffffff'/>
+<text xml:space='preserve' x='24' y='30' font-size='15' fill='#1a1a1a' text-anchor='start' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>Before: an order of the vertices in which the path P (black) goes left to right</text>
+<rect x='190' y='106' width='574' height='48' rx='10' fill='#ececec'/>
+<path d='M76.0,119.0 Q107.0,73.0 138.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M150.0,119.0 Q181.0,73.0 212.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M224.0,119.0 Q292.0,55.0 360.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M372.0,119.0 Q477.0,37.0 582.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M594.0,119.0 Q662.0,55.0 730.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M742.0,119.0 Q773.0,73.0 804.0,119.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M508.0,141.0 Q403.0,213.0 298.0,141.0' fill='none' stroke='#c0392b' stroke-width='2.0' stroke-dasharray='6,4' marker-end='url(#ah-red)'/>
+<path d='M656.0,141.0 Q551.0,213.0 446.0,141.0' fill='none' stroke='#c0392b' stroke-width='2.0' stroke-dasharray='6,4' marker-end='url(#ah-red)'/>
+<circle cx='70' cy='130' r='10' fill='#8a8a8a'/>
+<circle cx='144' cy='130' r='10' fill='#8a8a8a'/>
+<circle cx='218' cy='130' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='218' y='134' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='292' cy='130' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='292' y='134' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='366' cy='130' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='366' y='134' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='440' cy='130' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='440' y='134' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='514' cy='130' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='514' y='134' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>3</tspan></text>
+<circle cx='588' cy='130' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='588' y='134' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>3</tspan></text>
+<circle cx='662' cy='130' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='662' y='134' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>4</tspan></text>
+<circle cx='736' cy='130' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='736' y='134' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>4</tspan></text>
+<circle cx='810' cy='130' r='10' fill='#8a8a8a'/>
+<text xml:space='preserve' x='196' y='176' font-size='12' fill='#8a8a8a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>component X</text>
+<text xml:space='preserve' x='702' y='192' font-size='12' fill='#c0392b' text-anchor='end' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>backward arcs (dashed) only occur inside a component;</text>
+<text xml:space='preserve' x='702' y='208' font-size='12' fill='#c0392b' text-anchor='end' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>the dynamic program ignores them</text>
+<text xml:space='preserve' x='24' y='232' font-size='15' fill='#1a1a1a' text-anchor='start' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>After opening the gap after q<tspan font-size='11' dy='3'>1</tspan><tspan dy='-3'>: the free vertices of X are moved into it, in DFS reverse post-order</tspan></text>
+<rect x='190' y='316' width='574' height='48' rx='10' fill='#ececec'/>
+<rect x='270' y='320' width='266' height='40' rx='8' fill='#dce8fa'/>
+<path d='M76.0,329.0 Q107.0,283.0 138.0,329.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M150.0,329.0 Q181.0,283.0 212.0,329.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M668.0,329.0 Q699.0,283.0 730.0,329.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M742.0,329.0 Q773.0,283.0 804.0,329.0' fill='none' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<path d='M224.0,329.0 Q403.0,211.0 582.0,329.0' fill='none' stroke='#8a8a8a' stroke-width='1.6' marker-end='url(#ah-gray)'/>
+<path d='M594.0,329.0 Q625.0,283.0 656.0,329.0' fill='none' stroke='#8a8a8a' stroke-width='1.6' marker-end='url(#ah-gray)'/>
+<path d='M224.0,351.0 Q255.0,391.0 286.0,351.0' fill='none' stroke='#1f5fbf' stroke-width='2.0' stroke-dasharray='7,4' marker-end='url(#ah-blue)'/>
+<path d='M298.0,351.0 Q329.0,391.0 360.0,351.0' fill='none' stroke='#1f5fbf' stroke-width='2.0' stroke-dasharray='7,4' marker-end='url(#ah-blue)'/>
+<path d='M372.0,351.0 Q514.0,439.0 656.0,351.0' fill='none' stroke='#1f5fbf' stroke-width='2.0' stroke-dasharray='7,4' marker-end='url(#ah-blue)'/>
+<circle cx='70' cy='340' r='10' fill='#8a8a8a'/>
+<circle cx='144' cy='340' r='10' fill='#8a8a8a'/>
+<circle cx='218' cy='340' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='218' y='344' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='292' cy='340' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='292' y='344' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>3</tspan></text>
+<circle cx='366' cy='340' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='366' y='344' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='440' cy='340' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='440' y='344' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>4</tspan></text>
+<circle cx='514' cy='340' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='514' y='344' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>b<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='588' cy='340' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='588' y='344' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='662' cy='340' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='662' y='344' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>3</tspan></text>
+<circle cx='736' cy='340' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='736' y='344' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>q<tspan font-size='10' dy='3'>4</tspan></text>
+<circle cx='810' cy='340' r='10' fill='#8a8a8a'/>
+<text xml:space='preserve' x='440.0' y='426' font-size='13' fill='#1f5fbf' text-anchor='middle' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>One linear-time DP pass over the forward arcs finds the detour q<tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'> → b</tspan><tspan font-size='10' dy='3'>3</tspan><tspan dy='-3'> → b</tspan><tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'> → q</tspan><tspan font-size='10' dy='3'>3</tspan><tspan dy='-3'>, which replaces q</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'> by two new vertices.</tspan></text>
+<circle cx='40' cy='466' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='60' y='470' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>path vertex</text>
+<circle cx='170' cy='466' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='190' y='470' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>free vertex of X</text>
+<circle cx='320' cy='466' r='10' fill='#8a8a8a'/><text xml:space='preserve' x='340' y='470' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>vertex of another component</text>
+<line x1='540' y1='466' x2='580' y2='466' stroke='#8a8a8a' stroke-width='1.6'/><text xml:space='preserve' x='588' y='470' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>arc of P that the detour skips</text>
+</svg>

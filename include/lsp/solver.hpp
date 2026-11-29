@@ -17,9 +17,10 @@ enum class PtoMode
 
 struct SolverOptions
 {
-    // A default-constructed SolverOptions is the recommended method (preset "newap") with a time
-    // limit of kDefaultTimeLimit seconds. The member initializers below are the values of preset
-    // "2018" (faithful to the 2016-2018 code); every preset starts from them (apply_preset).
+    // A default-constructed SolverOptions is the adaptive general-purpose method (preset "auto") with
+    // a time limit of kDefaultTimeLimit seconds. The member initializers below are the values of preset
+    // "pto_contest" (the 2016-2018 code, whose schedule was tuned for a 1-second contest run); every
+    // preset starts from them (apply_preset).
     SolverOptions();
     static constexpr double kDefaultTimeLimit = 10;
 
@@ -51,13 +52,21 @@ struct SolverOptions
     OpenerOptions opener;
     std::int64_t sideways_max = 1000;        // plateau moves without improvement before a PTO search stops
 
-    // ILS (modern schedule): see solver.cpp
+    // ILS (modern schedule) and adaptive AP/DFS scheduling: see solver.cpp
     double ils_keep_fraction = 0.5;          // fraction of the path kept when perturbing
     std::int64_t ils_dfs_steps = 0;          // 0: use dfs_stop
     std::int64_t ils_rounds = 0;             // stop after this many ILS rounds (0: only the time limit); for deterministic runs
     std::string init_path;                   // ils: file with a starting path (original vertex ids); used if better than the DFS start
-    bool ap_init = false;                    // ils: solve the assignment relaxation, patch its cycles into a path, start from it
-                                             // if better than the DFS start; stop early if a path reaches the certified bound
+    bool ap_init = false;                    // ils: enable the assignment-relaxation opening (governed by ap_mode)
+    std::string ap_mode = "off";             // off | probe | auto | always ("probe" uses online timed probe + velocity extrapolation)
+    double ap_probe_frac = 0.02;             // probe mode: initial free probe fraction of time_limit (e.g. 2%)
+    double ap_time_frac = 1.0;               // max fraction of time_limit allotted to solve_ap (<=0 or >=1: full time_limit)
+    double ap_sym_threshold = 0.90;          // probe/auto mode: symmetry ratio >= this marks graph as symmetric 2-cycle regime
+    std::size_t ap_skip_min_edges = 50000;   // auto mode (static): below this edge count AP takes milliseconds, so run it anyway
+    bool dfs_first = false;                  // ils: run initial DFS construction before AP so an incumbent exists immediately
+    double dfs_time_frac = 0.05;             // max fraction of time_limit allotted to initial DFS when dfs_first is true
+    bool escalate_ils = false;               // ils: vary perturbation keep-fraction and fresh restarts when stagnant
+    bool ap_restarts = false;                // ils: run perturbed-weight AP+patching escapes when stagnant and AP is fast
 
     // baselines
     std::int64_t rdfs_steps = 0;             // restart after this many steps w/o improvement (0: 10*n)
@@ -65,10 +74,14 @@ struct SolverOptions
     double ga_elite = 0.05;
     int ga_stagnation = 15;                  // generations without improvement before restarting
 
-    // Presets: "newap" (the default: "new" plus the assignment-relaxation opening, ap_init=1),
-    // "new" (anytime ILS, DFS post-order ordering of B, symmetric orders, work-based stopping
-    // rules, no restriction to the largest weak component) and "2018" (faithful to the 2016-2018
-    // code). A preset resets the algorithmic options and keeps time_limit, seed and source.
+    // Presets: "auto" (the default: assignment opening and PTO-ILS scheduled by runtime probes and
+    // stagnation feedback), "ap_pto" (always solves the assignment relaxation first, then PTO-ILS),
+    // "pto_ils" (anytime ILS, DFS post-order ordering of B, symmetric orders, work-based stopping
+    // rules, no restriction to the largest weak component; no assignment relaxation) and
+    // "pto_contest" (faithful to the 2016-2018 code: a fixed schedule with 0.1 s / 4 s stagnation
+    // timers and 10 parameter sets, tuned for the 1-second Oracle MDC 2015 contest run; the timers do
+    // not grow with time_limit). A preset resets the algorithmic options and keeps time_limit, seed
+    // and source.
     void apply_preset(const std::string& name);
     // Applies "key=value"; throws on unknown keys.
     void set(const std::string& key, const std::string& value);
@@ -78,7 +91,7 @@ private:
     struct Base2018
     {
     };
-    explicit SolverOptions(Base2018) {} // the member initializers: preset "2018"
+    explicit SolverOptions(Base2018) {} // the member initializers: preset "pto_contest"
 };
 
 struct TrajectoryPoint
@@ -91,7 +104,10 @@ struct TrajectoryPoint
 struct ApReport
 {
     bool ran = false;
+    bool skipped = false;           // true when AP was skipped or bailed out after probe
     bool solved = false;            // false if the deadline expired during the auction
+    int restarts = 0;               // perturbed-AP multistart solves completed during ILS
+    int restart_improvements = 0;   // times a perturbed-AP restart improved the global incumbent
     bool certified = false;         // dual check of the AP optimum passed
     bool bound_global = false;      // the searched graph is the whole problem (no largest-WCC restriction)
     Weight bound = 0;               // AP optimum: upper bound on every simple path of the searched graph
@@ -118,6 +134,8 @@ struct SolveResult
     std::int64_t restarts = 0;
     Vertex work_vertices = 0;       // vertices of the graph actually searched
     std::size_t work_edges = 0;
+    double sym_ratio = 0;           // fraction of positive-weight arcs u->v with matching v->u of equal weight
+    bool has_negative = false;      // whether the searched graph has any negative-weight arc
     ApReport ap;
     bool proven_optimal = false;    // the best path reached the certified AP bound (of the whole problem)
 };

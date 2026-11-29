@@ -1,0 +1,13 @@
+name	family	n	m	weighted	source	known	sha256_16
+gnutella31	large-snap	62586	147892	no			63e846e485479451
+slashdot_sign	large-snap	82140	549202	yes			dd09719129813b0f
+epinions_sign	large-snap	131828	840799	yes			ed62bc2472f8a867
+web_google	large-snap	875713	5105039	no			ceab1f0c05aceb33
+road_pa	large-road	1088092	3083796	no			b1d8ee361225362b
+wiki_talk	large-snap	2394385	5021410	no			f161ccea961b9b4d
+go_13_3x4p1	large-go	794725	7694434	no	0		97d80a39c2f90844
+go_14_2x7	large-go	2557605	27086640	no	0		4d6c805454e29ae4
+rgg8_w_500000	large-synth	500000	3991474	yes			b200aaf736b052dd
+grid_w_1000x1000	large-synth	800265	2559262	yes			30feae91b8bbc03c
+er3_w_1000000	large-synth	1000000	2999992	yes			a266b7ecd2718867
+planted4_u_1000000	large-synth	1000000	3999982	no		999999	bd37fba2b7476410

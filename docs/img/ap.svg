@@ -1,0 +1,65 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='880' height='400' viewBox='0 0 880 400'>
+<defs><marker id='ah-black' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#1a1a1a'/></marker><marker id='ah-gray' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#8a8a8a'/></marker><marker id='ah-blue' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#1f5fbf'/></marker><marker id='ah-orange' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#d35400'/></marker></defs>
+<rect x='0' y='0' width='880' height='400' rx='10' fill='#ffffff'/>
+<text xml:space='preserve' x='24' y='32' font-size='15' fill='#1a1a1a' text-anchor='start' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>(a) Directed graph: one path and a few cycles</text>
+<rect x='45' y='160' width='30' height='30' rx='6' fill='#e3e3e3' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='60' y='180' font-size='14' fill='#1a1a1a' text-anchor='middle' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>d</text>
+<line x1='72.7' y1='163.7' x2='137.3' y2='106.3' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<text xml:space='preserve' x='92' y='125' font-size='12' fill='#8a8a8a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>0</text>
+<line x1='165.0' y1='95.0' x2='315.0' y2='95.0' stroke='#8a8a8a' stroke-width='1.6' stroke-dasharray='3,4'/>
+<text xml:space='preserve' x='240' y='86' font-size='11' fill='#8a8a8a' text-anchor='middle' font-weight='normal' font-style='italic' font-family='Helvetica, Arial, sans-serif'>removed</text>
+<line x1='341.2' y1='105.0' x2='408.8' y2='165.0' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<line x1='403.0' y1='175.0' x2='77.0' y2='175.0' stroke='#1a1a1a' stroke-width='2.0' marker-end='url(#ah-black)'/>
+<text xml:space='preserve' x='240' y='168' font-size='12' fill='#8a8a8a' text-anchor='middle' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>0</text>
+<line x1='186.3' y1='244.9' x2='243.7' y2='295.1' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='266.0' y1='294.8' x2='319.0' y2='245.2' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='315.0' y1='235.0' x2='190.0' y2='235.0' stroke='#8a8a8a' stroke-width='1.6' stroke-dasharray='3,4'/>
+<text xml:space='preserve' x='252' y='252' font-size='11' fill='#8a8a8a' text-anchor='middle' font-weight='normal' font-style='italic' font-family='Helvetica, Arial, sans-serif'>removed</text>
+<line x1='152.6' y1='109.8' x2='172.4' y2='220.2' stroke='#1f5fbf' stroke-width='2.0' stroke-dasharray='7,4' marker-end='url(#ah-blue)'/>
+<line x1='330.0' y1='220.0' x2='330.0' y2='110.0' stroke='#1f5fbf' stroke-width='2.0' stroke-dasharray='7,4' marker-end='url(#ah-blue)'/>
+<path d='M439,280 C475,255 475,325 439,300' fill='none' stroke='#8a8a8a' stroke-width='1.6' marker-end='url(#ah-gray)'/>
+<text xml:space='preserve' x='474' y='294' font-size='12' fill='#8a8a8a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>0</text>
+<circle cx='150' cy='95' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='150' y='99' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>p<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='330' cy='95' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='330' y='99' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>p<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='420' cy='175' r='13' fill='#1a1a1a'/><text xml:space='preserve' x='420' y='179' text-anchor='middle' font-size='13' fill='#ffffff' font-family='Helvetica, Arial, sans-serif'>p<tspan font-size='10' dy='3'>3</tspan></text>
+<circle cx='175' cy='235' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='175' y='239' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>c<tspan font-size='10' dy='3'>0</tspan></text>
+<circle cx='255' cy='305' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='255' y='309' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>c<tspan font-size='10' dy='3'>1</tspan></text>
+<circle cx='330' cy='235' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='330' y='239' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>c<tspan font-size='10' dy='3'>2</tspan></text>
+<circle cx='430' cy='290' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='430' y='294' text-anchor='middle' font-size='13' fill='#1a1a1a' font-family='Helvetica, Arial, sans-serif'>z</text>
+<text xml:space='preserve' x='24' y='345' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>Black: path d → p<tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'> → p</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'> → p</tspan><tspan font-size='10' dy='3'>3</tspan><tspan dy='-3'> → d.  Orange: a cycle.  z: unused (picks itself).</tspan></text>
+<text xml:space='preserve' x='24' y='363' font-size='12' fill='#1f5fbf' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>Patching (blue): remove p<tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'>→p</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'> and c</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'>→c</tspan><tspan font-size='10' dy='3'>0</tspan><tspan dy='-3'>, add p</tspan><tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'>→c</tspan><tspan font-size='10' dy='3'>0</tspan><tspan dy='-3'> and c</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'>→p</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'>:</tspan></text>
+<text xml:space='preserve' x='24' y='381' font-size='12' fill='#1f5fbf' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>one path p<tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'> c</tspan><tspan font-size='10' dy='3'>0</tspan><tspan dy='-3'> c</tspan><tspan font-size='10' dy='3'>1</tspan><tspan dy='-3'> c</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'> p</tspan><tspan font-size='10' dy='3'>2</tspan><tspan dy='-3'> p</tspan><tspan font-size='10' dy='3'>3</tspan><tspan dy='-3'>.</tspan></text>
+<line x1='488' y1='20' x2='488' y2='380' stroke='#dddddd' stroke-width='1.5'/>
+<text xml:space='preserve' x='510' y='32' font-size='15' fill='#1a1a1a' text-anchor='start' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>(b) Symmetric graph (e.g. a grid): 2-cycles</text>
+<line x1='610.0' y1='125.0' x2='610.0' y2='195.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='625.0' y1='210.0' x2='685.0' y2='210.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='625.0' y1='300.0' x2='685.0' y2='300.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='715.0' y1='110.0' x2='775.0' y2='110.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='700.0' y1='125.0' x2='700.0' y2='195.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='715.0' y1='210.0' x2='775.0' y2='210.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='715.0' y1='300.0' x2='775.0' y2='300.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='790.0' y1='225.0' x2='790.0' y2='285.0' stroke='#c8c8c8' stroke-width='1.4'/>
+<line x1='624.0' y1='116.0' x2='686.0' y2='116.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='686.0' y1='104.0' x2='624.0' y2='104.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='784.0' y1='124.0' x2='784.0' y2='196.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='796.0' y1='196.0' x2='796.0' y2='124.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='604.0' y1='224.0' x2='604.0' y2='286.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='616.0' y1='286.0' x2='616.0' y2='224.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='694.0' y1='224.0' x2='694.0' y2='286.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<line x1='706.0' y1='286.0' x2='706.0' y2='224.0' stroke='#d35400' stroke-width='2.0' marker-end='url(#ah-orange)'/>
+<circle cx='610' cy='110' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='610' cy='210' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='610' cy='300' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='700' cy='110' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='700' cy='210' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='700' cy='300' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='790' cy='110' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='790' cy='210' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<circle cx='790' cy='300' r='13' fill='#ffffff' stroke='#1a1a1a' stroke-width='1.6'/>
+<rect x='515' y='190' width='30' height='30' rx='6' fill='#e3e3e3' stroke='#1a1a1a' stroke-width='1.6'/><text xml:space='preserve' x='530' y='210' font-size='14' fill='#1a1a1a' text-anchor='middle' font-weight='bold' font-style='normal' font-family='Helvetica, Arial, sans-serif'>d</text>
+<path d='M517,195 C495,165 565,165 543,195' fill='none' stroke='#8a8a8a' stroke-width='1.6' marker-end='url(#ah-gray)'/>
+<text xml:space='preserve' x='530' y='245' font-size='11' fill='#8a8a8a' text-anchor='middle' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>path</text>
+<text xml:space='preserve' x='530' y='259' font-size='11' fill='#8a8a8a' text-anchor='middle' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>empty</text>
+<text xml:space='preserve' x='510' y='345' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>Every edge u–v is a pair of arcs u→v, v→u, so the best assignment</text>
+<text xml:space='preserve' x='510' y='363' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>pairs up neighbours into 2-cycles: the bound is weak and the</text>
+<text xml:space='preserve' x='510' y='381' font-size='12' fill='#1a1a1a' text-anchor='start' font-weight='normal' font-style='normal' font-family='Helvetica, Arial, sans-serif'>path is empty. Here the local search does all the work.</text>
+</svg>

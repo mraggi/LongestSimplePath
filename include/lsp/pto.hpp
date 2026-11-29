@@ -30,6 +30,7 @@ struct OpenerOptions
                                       // so it may be moved into B and the DP value may decrease
     double sideways = 0;              // probability of accepting an opening whose DP path has the same
                                       // weight but a different vertex set (plateau move)
+    std::int32_t max_gaps = 0;        // 0 = test all gaps; > 0 = sample at most this many gaps per block per pass
 };
 
 struct OpenStats

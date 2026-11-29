@@ -1,6 +1,7 @@
 #include "lsp/ap.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <stdexcept>
 
@@ -16,11 +17,20 @@ __extension__ using I128 = __int128;
 
 ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
 {
+    ApProbeLimits lim;
+    lim.hard = deadline;
+    return solve_ap_probed(g, source, lim, nullptr, 0.0);
+}
+
+ApSolution solve_ap_probed(const Digraph& g, Vertex source, const ApProbeLimits& limits, Rng* rng, double noise)
+{
+    Stopwatch sw;
     ApSolution res;
     const Vertex n = g.num_vertices();
     if (n == 0)
     {
-        res.solved = res.certified = true;
+        res.solved = true;
+        res.certified = (rng == nullptr);
         return res;
     }
     const bool rooted = source != kNoVertex;
@@ -28,18 +38,20 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
         throw std::invalid_argument("solve_ap: source out of range");
     const auto N = static_cast<std::size_t>(n);
     const std::int32_t D = n; // the dummy vertex, as a column (and as row n when there is no source)
-    // Rows: the vertices, plus D without a source. With a source, D->s is forced, so the D row and
-    // the column s are removed (no row lists s). Columns: the vertices and D.
     const std::int32_t rows = rooted ? n : n + 1;
-    const I64 scale = static_cast<I64>(rows) + 1; // epsilon = 1 is then optimal (total slack < one unit)
+    const bool perturbed = (rng != nullptr);
 
     Weight wabs = 0;
     for (Vertex u = 0; u < n; ++u)
         for (const auto& a : g.out(u))
             wabs = std::max(wabs, a.w < 0 ? -a.w : a.w);
+
+    I64 scale = static_cast<I64>(rows) + 1;
+    const bool sub_unit_tie = perturbed && (wabs <= (I64{1} << 35) / std::max<I64>(scale, 1));
+    if (sub_unit_tie)
+        scale *= 16; // leaves room for +[0..15] random tie-breaker < 16*(rows+1)
     if (wabs > (I64{1} << 40) / scale)
         throw std::overflow_error("solve_ap: arc weights too large for the scaled auction");
-    const I64 cmax = std::max<I64>(wabs * scale, 1);
 
     // rows 0..n-1 in CSR form: (column, scaled benefit). The D row (benefit 0 on every column) is implicit.
     std::vector<std::size_t> off(N + 1, 0);
@@ -47,6 +59,7 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
     std::vector<I64> ben;
     col.reserve(g.num_edges() + 2 * N);
     ben.reserve(g.num_edges() + 2 * N);
+    I64 bmax_abs = 1;
     for (Vertex u = 0; u < n; ++u)
     {
         if (!rooted || u != source)
@@ -61,10 +74,19 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
             if (rooted && a.v == source)
                 continue;
             col.push_back(a.v);
-            ben.push_back(a.w * scale);
+            I64 b = a.w * scale;
+            if (perturbed)
+            {
+                const double mult = 1.0 + (noise > 0.0 ? (2.0 * rng->uniform01() - 1.0) * noise : 0.0);
+                const I64 tie = sub_unit_tie ? static_cast<I64>(rng->below(16)) : 0;
+                b = static_cast<I64>(std::llround(static_cast<double>(b) * mult)) + tie;
+            }
+            bmax_abs = std::max(bmax_abs, b < 0 ? -b : b);
+            ben.push_back(b);
         }
         off[static_cast<std::size_t>(u) + 1] = col.size();
     }
+    const I64 cmax = bmax_abs;
 
     std::vector<I64> price(N + 1, 0);
     std::vector<std::int32_t> owner(N + 1, -1);
@@ -102,6 +124,10 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
     std::vector<std::int32_t> queue(R);
     constexpr I64 theta = 5;
     I64 eps = std::max<I64>(1, cmax / theta);
+    int total_phases = 1;
+    for (I64 e = eps; e > 1; e = std::max<I64>(1, e / theta))
+        ++total_phases;
+
     for (;;)
     {
         ++res.phases;
@@ -116,8 +142,39 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
             const std::int32_t i = queue[qh];
             qh = qh + 1 == R ? 0 : qh + 1;
             --qn;
-            if ((++res.bids & 4095) == 0 && deadline.expired())
-                return res;
+            if ((++res.bids & 4095) == 0)
+            {
+                if (limits.hard.expired())
+                    return res;
+                if (limits.probe.expired())
+                {
+                    if (limits.bail_after_probe)
+                    {
+                        res.aborted_probe = true;
+                        return res;
+                    }
+                    if (limits.soft_seconds > 0)
+                    {
+                        const double el = sw.seconds();
+                        const bool late_phases = (res.phases * 2 >= total_phases);
+                        if (!late_phases && el >= limits.soft_seconds)
+                        {
+                            res.aborted_probe = true;
+                            return res;
+                        }
+                        if (late_phases && limits.final_phase.expired())
+                        {
+                            res.aborted_probe = true;
+                            return res;
+                        }
+                        if (res.phases == 1 && el > limits.soft_seconds / std::max(2, total_phases / 2))
+                        {
+                            res.aborted_probe = true;
+                            return res;
+                        }
+                    }
+                }
+            }
             std::int32_t j1 = -1;
             I64 v1 = kMinus;
             I64 v2 = kMinus;
@@ -165,32 +222,44 @@ ApSolution solve_ap(const Digraph& g, Vertex source, const Deadline& deadline)
         }
         if (eps == 1)
             break;
+        if (limits.probe.expired() && limits.soft_seconds > 0)
+        {
+            const double el = sw.seconds();
+            if (el * (static_cast<double>(total_phases) / static_cast<double>(res.phases)) > 1.8 * limits.soft_seconds)
+            {
+                res.aborted_probe = true;
+                return res;
+            }
+        }
         eps = std::max<I64>(1, eps / theta);
     }
     res.solved = true;
 
-    // value (unscaled, from the digraph) and the dual certificate
+    // value (unscaled, from the digraph) and the dual certificate (only when unperturbed)
     for (Vertex u = 0; u < n; ++u)
     {
         const std::int32_t j = assigned[static_cast<std::size_t>(u)];
         if (j != D && j != u)
             res.bound += *g.arc_weight(u, j);
     }
-    I128 dual = 0;
-    for (Vertex u = 0; u < n; ++u)
+    if (!perturbed)
     {
-        I64 best = kMinus;
-        const auto iu = static_cast<std::size_t>(u);
-        for (std::size_t k = off[iu]; k < off[iu + 1]; ++k)
-            best = std::max(best, ben[k] - price[static_cast<std::size_t>(col[k])]);
-        dual += best;
+        I128 dual = 0;
+        for (Vertex u = 0; u < n; ++u)
+        {
+            I64 best = kMinus;
+            const auto iu = static_cast<std::size_t>(u);
+            for (std::size_t k = off[iu]; k < off[iu + 1]; ++k)
+                best = std::max(best, ben[k] - price[static_cast<std::size_t>(col[k])]);
+            dual += best;
+        }
+        if (!rooted)
+            dual -= *std::ranges::min_element(price); // the D row
+        for (std::int32_t j = 0; j <= n; ++j)
+            if (!(rooted && j == source))
+                dual += price[static_cast<std::size_t>(j)];
+        res.certified = dual - static_cast<I128>(res.bound) * scale < scale;
     }
-    if (!rooted)
-        dual -= *std::ranges::min_element(price); // the D row
-    for (std::int32_t j = 0; j <= n; ++j)
-        if (!(rooted && j == source))
-            dual += price[static_cast<std::size_t>(j)];
-    res.certified = dual - static_cast<I128>(res.bound) * scale < scale;
 
     // the D-cycle and the other cycles
     std::vector<char> seen(N, 0);

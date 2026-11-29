@@ -42,13 +42,17 @@ Parallel arcs are merged (keeping the maximum weight) and loops are ignored.
 * timings and counters;
 * with `--print-path`, the path itself.
 
-**Methods.** The default is the best method of this program, `--preset newap`: the assignment relaxation followed by the local search (see [How it works](#how-it-works)). Alternatives:
+**Methods.** The default, `--preset auto`, is the recommended method: depth-first search for a first path, the assignment relaxation when it is useful for the graph at hand, and the pseudo-topological local search for the rest of the time (see [How it works](#how-it-works)). Alternatives:
 
 | option | what it is |
 |---|---|
-| `--preset new` | the local search alone, without the assignment relaxation |
-| `--preset 2018` | the 2016–2018 method |
+| `--preset auto` | **the default**: decides at run time how much of the time limit to spend on the assignment relaxation, and restarts the local search when it stagnates |
+| `--preset ap_pto` | always solves the assignment relaxation to the end first, then the local search with a fixed schedule |
+| `--preset pto_ils` | the local search alone, without the assignment relaxation |
+| `--preset pto_contest` | the 2016–2018 method. Its schedule was tuned for the Oracle MDC 2015 contest, which allowed 1 second on one graph, and its timers do not grow with `--time`; kept to reproduce the 2016 preprint |
 | `--method rdfs`, `greedy`, `gamm` | baselines: randomized DFS, Warnsdorff greedy, the mutation GA of Portugal, Antunes & Rocha (2010) |
+
+(`pto_ils`, `ap_pto` and `pto_contest` were called `new`, `newap` and `2018` until 2026-11-29; the old names are rejected with a message giving the new ones.)
 
 Every component can be switched with `--set key=value`; see [`docs/OPTIONS.md`](docs/OPTIONS.md).
 
@@ -59,7 +63,7 @@ Every component can be switched with `--set key=value`; see [`docs/OPTIONS.md`](
 
 lsp::Digraph g(6, {{0, 1, 3}, {1, 2, 2}, {2, 0, 4}, {2, 3, 1}, {3, 4, 5}, {1, 4, 1}, {4, 5, 2}, {5, 3, -1}});
 lsp::SolverOptions opt;
-// default-constructed options are the recommended method (preset "newap"), 10 s
+// default-constructed options are the recommended method (preset "auto"), 10 s
 opt.time_limit = 1;             // seconds
 // opt.source = 0;              // paths must start at vertex 0
 lsp::SolveResult res = lsp::solve(g, opt);
@@ -72,22 +76,64 @@ Link against the `lsp` CMake target. The full program is [`examples/minimal.cpp`
 
 * `pathcheck.py GRAPH PATHFILE [SOURCE]`: an independent checker sharing no code with the solver (path file: whitespace-separated 0-based vertex ids).
 * `verify_ap_bound.py GRAPH [--source s]`: recomputes the upper bound with SciPy, as an independent check of `ap_bound`.
-* `hybrid.py GRAPH --time T --seed S --lsp build/lsp [--source s]`: runs `lsp` and then hands its path to the CP-SAT solver as a hint, on graphs with at most 10⁴ vertices (needs `ortools`). On small random digraphs this finds better paths and can prove optimality.
+* `hybrid.py GRAPH --time T --seed S --lsp build/lsp [--source s]`: runs `lsp` for a third of the time and then hands its path as a hint to Google's CP-SAT solver (third-party; needs `pip install ortools`) for the rest, on graphs with at most 10⁴ vertices and 10⁵ arcs that are not symmetric. On small random digraphs this finds better paths and can prove optimality. See [CP-SAT](#optional-polishing-with-cp-sat-not-part-of-this-method).
 * `cpsat_heuristic.py`: the CP-SAT model used by `hybrid.py`, also usable on its own.
 
 ## How it works
 
-The search combines two ingredients that are strong on different kinds of graphs.
+A run has three parts. The first is standard; the second and third are what this program contributes. The `auto` preset decides how to split the time limit between them.
 
-1. **Assignment relaxation.** Every vertex chooses a successor, itself (unused) or "end of path", with each vertex chosen at most once. The best such assignment is an upper bound on the weight of every simple path, for arbitrary weights. It is a collection of one path and some cycles. The code solves it with an ε-scaling auction and checks its optimality exactly with an integer dual certificate. It then patches the cycles into the path. On sparse directed graphs without much symmetry, such as random digraphs, this gives a path close to optimal in a fraction of a second. On symmetric graphs (grids, geometric graphs, undirected graphs) almost every vertex sits on a 2-cycle and the relaxation is of little use.
-2. **Local search on pseudo-topological orders.** A pseudo-topological order is a linear order of the vertices in which every backward arc stays inside one strongly connected component. Over such an order, a dynamic program finds the best path that uses only forward arcs, in linear time. The search keeps the current path as a subsequence of the order. It moves the vertices of one component that are not on the path into a gap of the path, ordered by the reverse post-order of a depth-first search, and lets the dynamic program find the best detour through them. This is strong exactly where the relaxation is weak: geometric graphs, grids and the Go game graphs.
+### 1. A first path by depth-first search
 
-An iterated local search repeats this until the time limit: it keeps a random piece of the best path, extends it by depth-first search and improves it again.
+Depth-first search enumerates simple paths: it extends the current path by an unused neighbour while it can, and backtracks when it is stuck. The program keeps a single path in place (O(n) memory) and stops a search after a number of steps without improvement. What matters is the order in which neighbours are tried. Neighbours that keep more strongly connected components ahead come first, dead ends come last, and among the rest the less connected vertices are used early so that the hubs remain available later in the path. On weighted graphs heavier arcs are tried first. After a forward search, a short prefix is erased and the path is regrown backward from there.
+
+### 2. Local search over pseudo-topological orders
+
+Put the vertices in a line. If we keep only the arcs that go left to right, the graph has no cycles, and a dynamic program finds the heaviest left-to-right path in linear time. Of course this misses every path that has to go right to left somewhere. A *pseudo-topological order* is a line in which every right-to-left arc stays inside one strongly connected component. No simple path can leave a component and come back to it, so only arcs inside a component are ever lost.
+
+The local search keeps its current path left to right in such an order, so the dynamic program always finds a path at least as heavy. To find a better one, it *opens a gap*: it picks a component X and a gap of the path inside X, and moves all vertices of X that are not on the path into that gap. One pass of the dynamic program then sees every detour that leaves the path before the gap, visits some of the moved vertices in their new order, and rejoins the path after it, possibly skipping some path vertices. The moved vertices are ordered by the reverse post-order of a depth-first search started at the vertex before the gap, so that the arcs of the search tree all go left to right.
+
+![Opening a gap in a pseudo-topological order](docs/img/pto.svg)
+
+An iterated local search repeats this until the time limit: it keeps a random piece of the best path, regrows it by depth-first search and improves it again. This part is strong on grids, geometric graphs and the Go game graphs.
+
+### 3. Assignment relaxation and patching
+
+Describe a simple path by what each vertex does: each vertex on the path chooses its successor, the last one chooses "end" (a dummy vertex d, which in turn chooses the first vertex), and each vertex off the path chooses itself. Every vertex is chosen exactly once. If we keep the rule "every vertex chooses once and is chosen once" but drop the requirement that the choices form a single path, we get an assignment problem. Its optimum is one path through d plus some disjoint cycles, and its weight is an upper bound on every simple path, for arbitrary arc weights. The program solves it with Bertsekas' ε-scaling auction algorithm and checks the optimum with an exact integer dual certificate. If the path reaches this bound, it is optimal and the search stops.
+
+The cycles are then *patched* into the path, as in Karp's patching algorithm for the asymmetric travelling salesman problem: an arc of the cycle and an arc of the path are removed and two arcs that join them are added.
+
+![The assignment relaxation and patching](docs/img/ap.svg)
+
+On directed graphs without much symmetry, such as random digraphs, the optimum has only a few cycles and the patched path is close to optimal, typically within a second or two. On symmetric graphs (grids, geometric graphs, undirected graphs given as pairs of arcs) almost every vertex sits on a 2-cycle, the bound is weak and the patched path is useless: there part 2 does the work. The `auto` preset measures the symmetry of the graph and how fast the auction progresses, and limits or skips the relaxation accordingly. On graphs where the relaxation was useful, when the local search stagnates it also restarts from the patched solutions of randomly perturbed assignment problems.
+
+### How `auto` spends the time
+
+`auto` is for a user who knows nothing about the graph and only says how long to search. It never uses a fixed number of seconds: every limit is a fraction of the time limit `T`, or is derived from times measured during the run.
+
+1. **Look at the graph** (one pass while loading): is it *symmetric*, i.e. does almost every arc (90 %) have a reverse arc of the same weight, as in grids, road maps and undirected graphs? On such graphs part 3 is of little use.
+2. **First path**: depth-first search, for at most 5 % of `T` (usually much less).
+3. **Probe the assignment relaxation**: the auction gets 2 % of `T`. On small and medium graphs it finishes within that, giving an upper bound and a patched path. If not, it is abandoned on symmetric graphs; on other graphs it continues as long as the time per completed phase predicts that it will finish within about 40 % of `T` (65 % once it is half done).
+4. **Start the local search** from the better of the two paths (on symmetric graphs, from the DFS path, which then gets up to another 25 % of `T` if it was cut short).
+5. **Local search until `T`**, or until a path reaches the upper bound, which proves it optimal. When it stops improving, it changes the size of the piece of the path it keeps (75 %, 30 %, 85 %, 15 %, 50 %, alternating small and large changes). Every 5th unsuccessful round it restarts from a fresh depth-first search. On graphs where the relaxation was useful, every 3rd unsuccessful round it restarts from the patched solution of a randomly perturbed assignment problem, using at most 20 % of the time so far.
+
+The exact rules and their options are in [`docs/OPTIONS.md`](docs/OPTIONS.md#the-rules-of-auto). The constants were chosen on the benchmark in [`benchmarks/`](benchmarks/README.md).
+
+### Optional: polishing with CP-SAT (not part of this method)
+
+[CP-SAT](https://developers.google.com/optimization) is a constraint-programming solver by Google (OR-Tools); it is third-party software, not part of this program, and not needed to build or run it. `scripts/hybrid.py` encodes the problem for CP-SAT with its circuit constraint (the cycle through the dummy vertex d is the path, every other vertex takes a self-loop) and gives it the path found by `lsp` as a starting hint. On small directed graphs (up to about 10⁴ vertices) CP-SAT often improves the path and can prove optimality. On larger graphs, and on symmetric ones, it rarely finds anything useful in the same time, so `hybrid.py` leaves them to `lsp` alone.
+
+## Benchmarks
+
+[`benchmarks/`](benchmarks/README.md) has the generators of the benchmark instances (with hashes to check them) and the runner that runs and verifies the experiments.
 
 ## References
 
 * M. Raggi, *Finding long simple paths in a weighted digraph using pseudo-topological orderings*, [arXiv:1609.07450](https://arxiv.org/abs/1609.07450) (2016). A new paper describing the current method and an experimental study is in preparation.
 * G. Farnebäck, [Go Game Graphs](https://github.com/GunnarFarneback/GoGameGraphs): large directed longest-path instances with published bounds.
+* D. P. Bertsekas, The auction algorithm: a distributed relaxation method for the assignment problem, *Annals of Operations Research* 14 (1988), [doi:10.1007/BF02186476](https://doi.org/10.1007/BF02186476).
+* R. M. Karp, A patching algorithm for the nonsymmetric traveling-salesman problem, *SIAM Journal on Computing* 8(4) (1979), [doi:10.1137/0208045](https://doi.org/10.1137/0208045).
+* L. Perron and F. Didier, CP-SAT, [OR-Tools](https://developers.google.com/optimization) (Google).
 
 Changes and bug fixes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 

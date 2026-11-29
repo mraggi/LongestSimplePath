@@ -346,7 +346,7 @@ TEST(Solver, AllMethodsReturnValidPathsAndClassicIsOptimalOnTinyGraphs)
         for (const std::string m : {"classic", "ils", "rdfs", "greedy", "gamm"})
         {
             SolverOptions o;
-            o.apply_preset("2018");
+            o.apply_preset("pto_contest");
             o.method = m;
             o.seed = static_cast<std::uint64_t>(t);
             o.largest_wcc_only = false;
@@ -378,7 +378,7 @@ TEST(Solver, RootedVariantStartsAtSource)
         auto g = random_digraph(n, 0.4, rng);
         const auto s = static_cast<Vertex>(rng.below(n));
         SolverOptions o;
-        o.apply_preset("2018");
+        o.apply_preset("pto_contest");
         o.time_limit = 0;
         o.source = s;
         o.dfs_stop = {0, 5000};
@@ -396,7 +396,7 @@ TEST(Solver, WorkBasedRunsAreDeterministic)
     Rng rng(1);
     auto g = random_digraph(300, 0.01, rng, 20);
     SolverOptions o;
-    o.apply_preset("2018");
+    o.apply_preset("pto_contest");
     o.time_limit = 0;
     o.seed = 77;
     o.dfs_stop = {0, 3000};
@@ -411,7 +411,7 @@ TEST(Solver, WorkBasedRunsAreDeterministic)
 
 TEST(Options, PresetsKeepTimeSeedAndSource)
 {
-    for (const std::string p : {"2018", "new", "newap"})
+    for (const std::string p : {"pto_contest", "pto_ils", "ap_pto", "auto"})
     {
         SolverOptions o;
         o.set("time", "7.5");
@@ -422,23 +422,51 @@ TEST(Options, PresetsKeepTimeSeedAndSource)
         EXPECT_EQ(o.time_limit, 7.5) << p;
         EXPECT_EQ(o.seed, 42u) << p;
         EXPECT_EQ(o.source, 3) << p;
-        EXPECT_EQ(o.opener.border, p != "2018" ? BOrderRule::DfsPostorder : BOrderRule::HeuristicFirst) << p;
+        EXPECT_EQ(o.opener.border, p != "pto_contest" ? BOrderRule::DfsPostorder : BOrderRule::HeuristicFirst) << p;
     }
 }
 
-TEST(Options, DefaultIsNewapWithTimeLimit)
+TEST(Options, OldPresetNamesAreRejectedWithTheNewName)
+{
+    SolverOptions o;
+    for (const std::string old : {"new", "newap", "2018"})
+    {
+        try
+        {
+            o.apply_preset(old);
+            FAIL() << old << " should be rejected";
+        }
+        catch (const std::invalid_argument& e)
+        {
+            EXPECT_NE(std::string(e.what()).find("renamed"), std::string::npos) << e.what();
+        }
+    }
+    EXPECT_THROW(o.apply_preset("nonsense"), std::invalid_argument);
+}
+
+TEST(Options, DefaultIsAutoWithTimeLimit)
 {
     const SolverOptions d;
-    SolverOptions n;
-    n.apply_preset("newap");
-    n.time_limit = SolverOptions::kDefaultTimeLimit;
-    EXPECT_EQ(d.describe(), n.describe());
+    SolverOptions a;
+    a.apply_preset("auto");
+    a.time_limit = SolverOptions::kDefaultTimeLimit;
+    EXPECT_EQ(d.describe(), a.describe());
     EXPECT_EQ(d.method, "ils");
     EXPECT_TRUE(d.ap_init);
+    EXPECT_EQ(d.ap_mode, "probe");
+    EXPECT_TRUE(d.dfs_first);
+    EXPECT_TRUE(d.escalate_ils);
+    EXPECT_TRUE(d.ap_restarts);
     EXPECT_FALSE(d.largest_wcc_only);
     EXPECT_GT(d.time_limit, 0);
+    SolverOptions n;
+    n.apply_preset("ap_pto");
+    EXPECT_EQ(n.ap_mode, "always");
+    EXPECT_FALSE(n.dfs_first);
+    EXPECT_FALSE(n.escalate_ils);
+    EXPECT_FALSE(n.ap_restarts);
     SolverOptions o;
-    o.apply_preset("2018"); // the 2016-2018 method is still available
+    o.apply_preset("pto_contest"); // the 2016-2018 method is still available
     EXPECT_EQ(o.method, "classic");
     EXPECT_FALSE(o.ap_init);
     EXPECT_TRUE(o.largest_wcc_only);
@@ -451,7 +479,7 @@ TEST(Ordering, HeavyFirstDoesNotChangeUnitWeightRuns)
     Rng rng(5);
     auto g = random_digraph(300, 0.012, rng);
     SolverOptions a;
-    a.apply_preset("new");
+    a.apply_preset("pto_ils");
     a.dfs_stop = {0, 3000};
     a.pto_stop = {0, 2};
     a.time_limit = 0;
@@ -612,7 +640,7 @@ TEST(Solver, NewApPresetIsValidAndProvenOptimalOnlyWhenOptimal)
         auto g = t % 3 == 2 ? random_signed_digraph(n, 0.4, rng, -5, 9) : random_digraph(n, 0.35, rng, t % 2 ? 1 : 9);
         const Vertex src = t % 4 == 1 ? static_cast<Vertex>(rng.below(static_cast<std::uint64_t>(n))) : kNoVertex;
         SolverOptions o;
-        o.set("preset", "newap");
+        o.set("preset", "ap_pto");
         o.seed = static_cast<std::uint64_t>(t);
         o.source = src;
         o.time_limit = 0.05;
@@ -630,4 +658,71 @@ TEST(Solver, NewApPresetIsValidAndProvenOptimalOnlyWhenOptimal)
         }
     }
     EXPECT_GT(proven, 10);
+}
+
+TEST(Solver, AdaptiveScheduleDetectsSymmetryAndRespectsUserOverrides)
+{
+    // Symmetric 6x6 grid (both directions, equal positive weights)
+    std::vector<Edge> es;
+    for (int r = 0; r < 6; ++r)
+        for (int c = 0; c < 6; ++c)
+        {
+            const Vertex u = r * 6 + c;
+            if (r + 1 < 6)
+            {
+                es.push_back({u, (r + 1) * 6 + c, 3});
+                es.push_back({(r + 1) * 6 + c, u, 3});
+            }
+            if (c + 1 < 6)
+            {
+                es.push_back({u, r * 6 + c + 1, 5});
+                es.push_back({r * 6 + c + 1, u, 5});
+            }
+        }
+    Digraph g(36, es);
+
+    // 1. Static auto mode with ap_skip_min_edges lowered to 10 skips AP automatically on symmetric graph
+    SolverOptions o1;
+    o1.set("preset", "auto");
+    o1.set("ap_mode", "auto");
+    o1.set("ap_skip_min_edges", "10");
+    o1.set("ils_rounds", "2");
+    auto r1 = solve(g, o1);
+    EXPECT_DOUBLE_EQ(r1.sym_ratio, 1.0);
+    EXPECT_FALSE(r1.has_negative);
+    EXPECT_TRUE(r1.ap.skipped);
+    EXPECT_FALSE(r1.ap.ran);
+    EXPECT_TRUE(check_path(g, r1.best.vertices, r1.best.value).ok);
+
+    // 2. Default probe mode finishes tiny 6x6 grid inside probe and also runs valid perturbed-AP / ILS
+    SolverOptions op;
+    op.time_limit = 0.2;
+    auto rp = solve(g, op);
+    EXPECT_TRUE(rp.ap.ran && rp.ap.solved && rp.ap.certified);
+    EXPECT_TRUE(check_path(g, rp.best.vertices, rp.best.value).ok);
+
+    // 3. Perturbed AP on asymmetric graph produces valid cycle covers and paths
+    Rng rng(99);
+    auto ga = random_digraph(12, 0.35, rng, 10);
+    SolverOptions oa;
+    oa.time_limit = 0.2;
+    oa.seed = 3;
+    auto ra = solve(ga, oa);
+    EXPECT_TRUE(check_path(ga, ra.best.vertices, ra.best.value).ok);
+    if (ra.proven_optimal)
+        EXPECT_EQ(ra.best.value, ra.ap.bound);
+
+    // 4. Explicit override ap_mode=always forces AP even on symmetric graph
+    SolverOptions o2 = o1;
+    o2.set("ap_mode", "always");
+    auto r2 = solve(g, o2);
+    EXPECT_FALSE(r2.ap.skipped);
+    EXPECT_TRUE(r2.ap.ran && r2.ap.solved);
+    EXPECT_TRUE(check_path(g, r2.best.vertices, r2.best.value).ok);
+
+    // 5. Explicit override max_gaps > 0 preserves strong PTO and valid paths
+    SolverOptions o3 = o1;
+    o3.set("max_gaps", "4");
+    auto r3 = solve(g, o3);
+    EXPECT_TRUE(check_path(g, r3.best.vertices, r3.best.value).ok);
 }

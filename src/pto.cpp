@@ -370,6 +370,8 @@ bool PseudoTopoOrder::open_pass(const OpenerOptions& opt, Rng& rng, const Deadli
         std::iota(gaps.begin(), gaps.end(), 0);
         if (opt.random_gap_order)
             rng.shuffle(gaps.begin(), gaps.end());
+        if (opt.max_gaps > 0 && gaps.size() > static_cast<std::size_t>(opt.max_gaps))
+            gaps.resize(static_cast<std::size_t>(opt.max_gaps));
         // shuffle the free vertices once (2018)
         rng.shuffle(order_.begin() + b, order_.begin() + c);
         for (auto i = b; i < c; ++i)

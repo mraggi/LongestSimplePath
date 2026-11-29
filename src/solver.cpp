@@ -90,14 +90,16 @@ std::string str(const T& x)
 
 SolverOptions::SolverOptions() : SolverOptions(Base2018{})
 {
-    apply_preset("newap");
+    apply_preset("auto");
     time_limit = kDefaultTimeLimit;
 }
 
 void SolverOptions::apply_preset(const std::string& name)
 {
-    if (name != "2018" && name != "new" && name != "newap")
-        throw std::invalid_argument("unknown preset: " + name);
+    if (name == "new" || name == "newap" || name == "2018") // renamed on 2026-11-29
+        throw std::invalid_argument("unknown preset: " + name + " (renamed: new -> pto_ils, newap -> ap_pto, 2018 -> pto_contest)");
+    if (name != "pto_contest" && name != "pto_ils" && name != "ap_pto" && name != "auto")
+        throw std::invalid_argument("unknown preset: " + name + " (presets: auto, ap_pto, pto_ils, pto_contest)");
     // a preset resets the algorithmic options but keeps the run parameters
     const double t = time_limit;
     const std::uint64_t s = seed;
@@ -106,7 +108,7 @@ void SolverOptions::apply_preset(const std::string& name)
     time_limit = t;
     seed = s;
     source = src;
-    if (name == "2018")
+    if (name == "pto_contest")
         return;
     method = "ils";
     largest_wcc_only = false;
@@ -119,7 +121,33 @@ void SolverOptions::apply_preset(const std::string& name)
     opener.border = BOrderRule::DfsPostorder;
     opener.skip_block_size = 1; // open every non-trivial SCC (needed for the certificates)
     opener.min_free = 1;
-    ap_init = name == "newap";
+    if (name == "pto_ils")
+    {
+        ap_init = false;
+        ap_mode = "off";
+        return;
+    }
+    if (name == "ap_pto")
+    {
+        // Fixed specialist AP-PTO (always runs exact AP first, then fixed ILS)
+        ap_init = true;
+        ap_mode = "always";
+        ap_time_frac = 1.0;
+        dfs_first = false;
+        escalate_ils = false;
+        ap_restarts = false;
+        return;
+    }
+    // name == "auto": probe- and stagnation-driven general-purpose default
+    dfs_first = true;
+    dfs_time_frac = 0.05;
+    ap_init = true;
+    ap_mode = "probe";
+    ap_probe_frac = 0.02;
+    ap_time_frac = 0.40;
+    ap_sym_threshold = 0.90;
+    escalate_ils = true;
+    ap_restarts = true;
 }
 
 void SolverOptions::set(const std::string& key, const std::string& value)
@@ -217,6 +245,8 @@ void SolverOptions::set(const std::string& key, const std::string& value)
         opener.free_first = b();
     else if (key == "sideways")
         opener.sideways = d();
+    else if (key == "max_gaps")
+        opener.max_gaps = static_cast<std::int32_t>(i64());
     else if (key == "sideways_max")
         sideways_max = i64();
     else if (key == "ils_keep")
@@ -228,7 +258,46 @@ void SolverOptions::set(const std::string& key, const std::string& value)
     else if (key == "init_path")
         init_path = value;
     else if (key == "ap_init")
+    {
         ap_init = b();
+        ap_mode = ap_init ? (ap_mode == "off" ? "always" : ap_mode) : "off";
+    }
+    else if (key == "ap_mode" || key == "ap")
+    {
+        if (value == "off" || value == "0" || value == "false" || value == "no")
+        {
+            ap_init = false;
+            ap_mode = "off";
+        }
+        else if (value == "probe" || value == "auto")
+        {
+            ap_init = true;
+            ap_mode = value;
+        }
+        else if (value == "always" || value == "on" || value == "1" || value == "true" || value == "yes")
+        {
+            ap_init = true;
+            ap_mode = "always";
+        }
+        else
+            throw std::invalid_argument("bad ap_mode (expected probe|auto|always|off): " + value);
+    }
+    else if (key == "ap_probe_frac")
+        ap_probe_frac = d();
+    else if (key == "ap_time_frac")
+        ap_time_frac = d();
+    else if (key == "ap_sym_threshold")
+        ap_sym_threshold = d();
+    else if (key == "ap_skip_min_edges")
+        ap_skip_min_edges = static_cast<std::size_t>(i64());
+    else if (key == "dfs_first")
+        dfs_first = b();
+    else if (key == "dfs_time_frac")
+        dfs_time_frac = d();
+    else if (key == "escalate_ils")
+        escalate_ils = b();
+    else if (key == "ap_restarts")
+        ap_restarts = b();
     else if (key == "rdfs_steps")
         rdfs_steps = i64();
     else if (key == "ga_population")
@@ -284,6 +353,7 @@ std::map<std::string, std::string> SolverOptions::describe() const
     m["try_reverse"] = str(opener.try_reverse);
     m["free_first"] = str(opener.free_first);
     m["sideways"] = str(opener.sideways);
+    m["max_gaps"] = str(opener.max_gaps);
     m["sideways_max"] = str(sideways_max);
     m["ils_keep"] = str(ils_keep_fraction);
     m["ils_dfs_steps"] = str(ils_dfs_steps);
@@ -291,6 +361,15 @@ std::map<std::string, std::string> SolverOptions::describe() const
     if (!init_path.empty())
         m["init_path"] = init_path;
     m["ap_init"] = str(ap_init);
+    m["ap_mode"] = ap_mode;
+    m["ap_probe_frac"] = str(ap_probe_frac);
+    m["ap_time_frac"] = str(ap_time_frac);
+    m["ap_sym_threshold"] = str(ap_sym_threshold);
+    m["ap_skip_min_edges"] = str(ap_skip_min_edges);
+    m["dfs_first"] = str(dfs_first);
+    m["dfs_time_frac"] = str(dfs_time_frac);
+    m["escalate_ils"] = str(escalate_ils);
+    m["ap_restarts"] = str(ap_restarts);
     m["rdfs_steps"] = str(rdfs_steps);
     m["ga_population"] = str(ga_population);
     m["ga_elite"] = str(ga_elite);
@@ -312,6 +391,8 @@ public:
         res_.preprocess_seconds = clock_.seconds();
         res_.work_vertices = g_.num_vertices();
         res_.work_edges = g_.num_edges();
+        res_.sym_ratio = sym_ratio_;
+        res_.has_negative = has_negative_;
     }
 
     SolveResult run()
@@ -377,6 +458,30 @@ private:
         // than unreachability from the source
         bound_global_ = opt_.source != kNoVertex || g_.num_vertices() == n;
         scc_ = compute_scc(g_);
+        // Measure positive-arc symmetry and presence of negative weights in O(m) via two-pointer scan
+        std::size_t pos_arcs = 0;
+        std::size_t sym_pos_arcs = 0;
+        has_negative_ = false;
+        for (Vertex u = 0; u < g_.num_vertices(); ++u)
+        {
+            const auto oa = g_.out(u);
+            const auto ia = g_.in(u);
+            std::size_t j = 0;
+            for (const auto& a : oa)
+            {
+                if (a.w < 0)
+                    has_negative_ = true;
+                if (a.w > 0)
+                {
+                    ++pos_arcs;
+                    while (j < ia.size() && ia[j].v < a.v)
+                        ++j;
+                    if (j < ia.size() && ia[j].v == a.v && ia[j].w == a.w)
+                        ++sym_pos_arcs;
+                }
+            }
+        }
+        sym_ratio_ = pos_arcs > 0 ? static_cast<double>(sym_pos_arcs) / static_cast<double>(pos_arcs) : 0.0;
     }
 
     // ---- incumbent
@@ -412,16 +517,20 @@ private:
     }
 
     // ---- DFS building blocks (2018 dfs_search_path_forward/backward)
-    std::vector<Vertex> dfs_forward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop)
+    std::vector<Vertex> dfs_forward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop, const Deadline& dl)
     {
         InPlaceDfs d(g_.num_vertices(), so.out_adj);
         d.reset(start);
         d.greedy_extend();
-        auto p = d.run(stop, deadline_, res_.dfs, sink());
+        auto p = d.run(stop, dl, res_.dfs, sink());
         offer(p, path_value(p));
         return p;
     }
-    std::vector<Vertex> dfs_backward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop)
+    std::vector<Vertex> dfs_forward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop)
+    {
+        return dfs_forward(so, std::move(start), stop, deadline_);
+    }
+    std::vector<Vertex> dfs_backward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop, const Deadline& dl)
     {
         if (opt_.faithful_backward_greedy)
         {
@@ -434,30 +543,34 @@ private:
         InPlaceDfs d(g_.num_vertices(), so.in_adj);
         d.reset(reversed(std::move(start)));
         d.greedy_extend();
-        auto p = reversed(d.run(stop, deadline_, res_.dfs, sink()));
+        auto p = reversed(d.run(stop, dl, res_.dfs, sink()));
         offer(p, path_value(p));
         return p;
+    }
+    std::vector<Vertex> dfs_backward(const SearchOrders& so, std::vector<Vertex> start, StopRule stop)
+    {
+        return dfs_backward(so, std::move(start), stop, deadline_);
     }
 
     Vertex random_vertex() { return static_cast<Vertex>(rng_.below(static_cast<std::uint64_t>(g_.num_vertices()))); }
 
-    std::vector<Vertex> dfs_forward_full(const SearchOrders& so)
+    std::vector<Vertex> dfs_forward_full(const SearchOrders& so, const Deadline& dl)
     {
         if (source_ != kNoVertex)
         {
-            auto p = dfs_forward(so, {source_}, opt_.dfs_stop);
+            auto p = dfs_forward(so, {source_}, opt_.dfs_stop, dl);
             offer(p, path_value(p));
             return p;
         }
         std::vector<Vertex> best;
         Weight bv = kNegInf;
         const int starts = std::min<int>(opt_.fwd_starts, g_.num_vertices());
-        for (int i = 0; i < starts && !deadline_.expired(); ++i)
+        for (int i = 0; i < starts && !dl.expired(); ++i)
         {
             Vertex s = so.out_order[static_cast<std::size_t>(i / 2)];
             if (!opt_.ranked_starts || i % 2 == 1)
                 s = random_vertex();
-            auto p = dfs_forward(so, {s}, opt_.dfs_stop);
+            auto p = dfs_forward(so, {s}, opt_.dfs_stop, dl);
             const Weight v = path_value(p);
             if (v > bv)
             {
@@ -466,14 +579,14 @@ private:
             }
         }
         offer(best, bv);
-        if (opt_.other_direction && !deadline_.expired())
+        if (opt_.other_direction && !dl.expired())
         {
             auto p = best;
             int k = opt_.erase;
             if (2 * k > static_cast<int>(p.size()))
                 k = static_cast<int>(p.size()) / 2;
             p.erase(p.begin(), p.begin() + k);
-            p = dfs_backward(so, p, opt_.dfs_stop);
+            p = dfs_backward(so, p, opt_.dfs_stop, dl);
             const Weight v = path_value(p);
             if (v > bv)
             {
@@ -485,17 +598,19 @@ private:
         return best;
     }
 
-    std::vector<Vertex> dfs_backward_full(const SearchOrders& so)
+    std::vector<Vertex> dfs_forward_full(const SearchOrders& so) { return dfs_forward_full(so, deadline_); }
+
+    std::vector<Vertex> dfs_backward_full(const SearchOrders& so, const Deadline& dl)
     {
         std::vector<Vertex> best;
         Weight bv = kNegInf;
         const int starts = std::min<int>(opt_.bwd_starts, g_.num_vertices());
-        for (int i = 0; i < starts && !deadline_.expired(); ++i)
+        for (int i = 0; i < starts && !dl.expired(); ++i)
         {
             Vertex s = so.in_order[static_cast<std::size_t>(i / 2)];
             if (!opt_.ranked_starts || i % 2 == 1)
                 s = random_vertex();
-            auto p = dfs_backward(so, {s}, opt_.dfs_stop);
+            auto p = dfs_backward(so, {s}, opt_.dfs_stop, dl);
             const Weight v = path_value(p);
             if (v > bv)
             {
@@ -506,14 +621,14 @@ private:
         if (best.empty())
             return best;
         offer(best, bv);
-        if (opt_.other_direction && !deadline_.expired())
+        if (opt_.other_direction && !dl.expired())
         {
             auto p = best;
             int k = opt_.erase;
             if (k > static_cast<int>(p.size()) / 2)
                 k = static_cast<int>(p.size()) / 2;
             p.resize(p.size() - static_cast<std::size_t>(k));
-            p = dfs_forward(so, p, opt_.dfs_stop);
+            p = dfs_forward(so, p, opt_.dfs_stop, dl);
             const Weight v = path_value(p);
             if (v > bv)
             {
@@ -524,6 +639,8 @@ private:
         }
         return best;
     }
+
+    std::vector<Vertex> dfs_backward_full(const SearchOrders& so) { return dfs_backward_full(so, deadline_); }
 
     // ---- PTO search (2018 pto_search)
     std::vector<Vertex> pto_search(const SearchOrders& so, const std::vector<Vertex>& start, StopRule stop)
@@ -661,14 +778,61 @@ private:
     }
 
     // ---- assignment-relaxation opening (ap.hpp): bound, patched path, early stop at the bound
+    bool is_symmetric_trap() const
+    {
+        return source_ == kNoVertex && !has_negative_ && sym_ratio_ >= opt_.ap_sym_threshold;
+    }
+
+    bool should_skip_ap_static() const
+    {
+        if (!opt_.ap_init || opt_.ap_mode == "off")
+            return true;
+        if (opt_.ap_mode == "auto")
+            return is_symmetric_trap() && g_.num_edges() >= opt_.ap_skip_min_edges;
+        return false;
+    }
+
+    Deadline stage_deadline(double frac) const
+    {
+        if (opt_.time_limit <= 0 || frac <= 0 || frac >= 1.0)
+            return deadline_;
+        const double rem = std::max(0.0, opt_.time_limit - clock_.seconds());
+        const double cap = std::min(rem, frac * opt_.time_limit);
+        return Deadline::in(cap);
+    }
+
     std::vector<Vertex> ap_opening()
     {
         auto& rep = res_.ap;
+        if (should_skip_ap_static())
+        {
+            rep.skipped = opt_.ap_init;
+            return {};
+        }
         rep.ran = true;
+        ApProbeLimits lim;
+        lim.hard = deadline_;
+        if (opt_.ap_mode == "probe" && opt_.time_limit > 0)
+        {
+            const double rem = std::max(0.0, opt_.time_limit - clock_.seconds());
+            const double psec = std::min(rem, std::max(0.002, opt_.ap_probe_frac * opt_.time_limit));
+            lim.probe = Deadline::in(psec);
+            lim.bail_after_probe = is_symmetric_trap();
+            if (opt_.ap_time_frac > 0 && opt_.ap_time_frac < 1.0)
+            {
+                lim.soft_seconds = std::min(rem, opt_.ap_time_frac * opt_.time_limit);
+                lim.final_phase = Deadline::in(std::min(rem, std::min(0.70, opt_.ap_time_frac + 0.25) * opt_.time_limit));
+            }
+        }
+        else if (opt_.ap_time_frac > 0 && opt_.ap_time_frac < 1.0 && opt_.time_limit > 0)
+        {
+            lim.hard = stage_deadline(opt_.ap_time_frac);
+        }
         Stopwatch sw;
-        const ApSolution ap = solve_ap(g_, source_, deadline_);
+        const ApSolution ap = solve_ap_probed(g_, source_, lim);
         rep.ap_seconds = sw.seconds();
         rep.solved = ap.solved;
+        rep.skipped = ap.aborted_probe;
         rep.bids = ap.bids;
         rep.phases = ap.phases;
         if (!ap.solved)
@@ -678,8 +842,14 @@ private:
         rep.bound_global = bound_global_;
         rep.path_vertices = ap.path.size();
         rep.cycles = ap.cycles.size();
+        std::size_t two_cycle_verts = 0;
         for (const auto& c : ap.cycles)
+        {
             rep.cycle_vertices += c.size();
+            if (c.size() == 2)
+                two_cycle_verts += 2;
+        }
+        ap_2cycle_soup_ = is_symmetric_trap() && rep.cycle_vertices > 0 && (2 * two_cycle_verts > rep.cycle_vertices);
         if (ap.certified && bound_global_)
             bound_ = ap.bound;
         Stopwatch sp;
@@ -689,24 +859,55 @@ private:
         offer(p, rep.patched);
         return p;
     }
+
+    std::vector<Vertex> perturbed_ap_escape(int attempt, double budget_sec)
+    {
+        static constexpr double kNoises[] = {0.0, 0.05, 0.0, 0.12, 0.25};
+        const double noise = kNoises[static_cast<std::size_t>(attempt) % 5];
+        ApProbeLimits lim;
+        lim.hard = opt_.time_limit > 0 ? Deadline::in(std::min(budget_sec, std::max(0.0, opt_.time_limit - clock_.seconds()))) : deadline_;
+        Stopwatch sw;
+        const ApSolution ap = solve_ap_probed(g_, source_, lim, &rng_, noise);
+        ap_restart_seconds_ += sw.seconds();
+        if (!ap.solved)
+            return {};
+        ++res_.ap.restarts;
+        Stopwatch sp;
+        auto p = patch_ap(g_, ap, source_);
+        ap_restart_seconds_ += sp.seconds();
+        const Weight pv = path_value(p);
+        if (pv > best_path_value_)
+            ++res_.ap.restart_improvements;
+        offer(p, pv);
+        return p;
+    }
+
     [[nodiscard]] bool proven_optimal() const { return best_path_value_ >= bound_; }
 
     void ils()
     {
         std::vector<Vertex> ap_path;
-        if (opt_.ap_init)
+        if (opt_.ap_init && !opt_.dfs_first)
         {
             ap_path = ap_opening();
             if (proven_optimal())
                 return;
         }
         SearchOrders so = make_orders(g_, scc_, next_params(0), opt_.ordering, rng_);
-        std::vector<Vertex> cur = dfs_forward_full(so);
-        if (source_ == kNoVertex && opt_.backward && !deadline_.expired())
+        const Deadline dfs_dl = opt_.dfs_first ? stage_deadline(opt_.dfs_time_frac) : deadline_;
+        std::vector<Vertex> cur = dfs_forward_full(so, dfs_dl);
+        if (source_ == kNoVertex && opt_.backward && !dfs_dl.expired() && !deadline_.expired())
         {
-            auto b = dfs_backward_full(so);
+            auto b = dfs_backward_full(so, dfs_dl);
             if (path_value(b) > path_value(cur))
                 cur = std::move(b);
+        }
+        const bool dfs_was_capped = opt_.dfs_first && dfs_dl.expired() && !deadline_.expired();
+        if (opt_.ap_init && opt_.dfs_first && !deadline_.expired())
+        {
+            ap_path = ap_opening();
+            if (proven_optimal())
+                return;
         }
         if (!opt_.init_path.empty())
         {
@@ -714,36 +915,98 @@ private:
             if (!ip.empty() && path_value(ip) > path_value(cur))
                 cur = std::move(ip);
         }
-        if (!ap_path.empty() && path_value(ap_path) > path_value(cur))
+        const bool use_ap_seed = !ap_path.empty() && !(opt_.ap_mode == "probe" && ap_2cycle_soup_)
+                                 && path_value(ap_path) > path_value(cur);
+        if (use_ap_seed)
+        {
             cur = std::move(ap_path);
+        }
+        else if (dfs_was_capped && !deadline_.expired())
+        {
+            const Deadline ext_dl = stage_deadline(0.25);
+            auto f2 = dfs_forward_full(so, ext_dl);
+            if (path_value(f2) > path_value(cur))
+                cur = std::move(f2);
+            if (source_ == kNoVertex && opt_.backward && !ext_dl.expired() && !deadline_.expired())
+            {
+                auto b2 = dfs_backward_full(so, ext_dl);
+                if (path_value(b2) > path_value(cur))
+                    cur = std::move(b2);
+            }
+        }
         offer(cur, path_value(cur));
+        if (proven_optimal())
+            return;
         if (opt_.pto && !deadline_.expired())
             cur = pto_search(so, cur, opt_.pto_stop);
         Weight cv = path_value(cur);
         StopRule ils_dfs = opt_.dfs_stop;
         if (opt_.ils_dfs_steps > 0)
             ils_dfs = {0, opt_.ils_dfs_steps};
+
+        const double first_ap_cost = res_.ap.ap_seconds + res_.ap.patch_seconds;
+        const bool ap_useful = res_.ap.solved && !is_symmetric_trap()
+                               && (res_.ap.patched >= best_path_value_ / 4 || has_negative_);
+        int stagnant_rounds = 0;
+        int ap_escape_count = 0;
         int round = 1;
         while (!deadline_.expired() && !proven_optimal() && (opt_.ils_rounds == 0 || round <= opt_.ils_rounds))
         {
+            const Weight prev_global_best = best_path_value_;
             ++res_.restarts;
             if (opt_.param_restarts > 1 && round % 4 == 0)
                 so = make_orders(g_, scc_, next_params(round), opt_.ordering, rng_);
             ++round;
-            // perturbation: keep a random window of the current path
-            std::vector<Vertex> p = cur;
-            const auto k = p.size();
-            if (k >= 4)
+
+            const double elapsed = clock_.seconds();
+            const double rem_sec = opt_.time_limit > 0 ? std::max(0.0, opt_.time_limit - elapsed) : 1e9;
+            const bool try_ap_escape = opt_.ap_restarts && ap_useful && stagnant_rounds >= 3 && (stagnant_rounds % 3 == 0)
+                                       && ap_restart_seconds_ < 0.20 * std::max(0.05, elapsed)
+                                       && (opt_.time_limit <= 0 || first_ap_cost < 0.05 * rem_sec);
+
+            std::vector<Vertex> p;
+            if (try_ap_escape)
             {
-                auto keep = std::max<std::size_t>(2, static_cast<std::size_t>(opt_.ils_keep_fraction * static_cast<double>(k)));
-                std::size_t off = 0;
-                if (source_ == kNoVertex)
-                    off = rng_.below(k - keep + 1);
-                p.assign(cur.begin() + static_cast<std::ptrdiff_t>(off), cur.begin() + static_cast<std::ptrdiff_t>(off + keep));
+                p = perturbed_ap_escape(ap_escape_count++, std::max(0.02, 2.5 * first_ap_cost));
+                if (proven_optimal())
+                    return;
             }
-            p = dfs_forward(so, p, ils_dfs);
-            if (source_ == kNoVertex && !deadline_.expired())
-                p = dfs_backward(so, p, ils_dfs);
+            if (p.empty())
+            {
+                // Multi-scale perturbation when escalate_ils is active
+                static constexpr double kKeepSchedule[] = {0.50, 0.75, 0.30, 0.85, 0.15};
+                const double keep_frac = (opt_.escalate_ils && stagnant_rounds > 0)
+                                             ? kKeepSchedule[static_cast<std::size_t>(stagnant_rounds) % 5]
+                                             : opt_.ils_keep_fraction;
+                const bool fresh_restart = opt_.escalate_ils && stagnant_rounds >= 5 && (stagnant_rounds % 5 == 0);
+                if (fresh_restart)
+                {
+                    p = dfs_forward_full(so);
+                    if (source_ == kNoVertex && opt_.backward && !deadline_.expired())
+                    {
+                        auto b = dfs_backward_full(so);
+                        if (path_value(b) > path_value(p))
+                            p = std::move(b);
+                    }
+                }
+                else
+                {
+                    p = cur;
+                    const auto k = p.size();
+                    if (k >= 4)
+                    {
+                        auto keep = std::max<std::size_t>(2, static_cast<std::size_t>(keep_frac * static_cast<double>(k)));
+                        std::size_t off = 0;
+                        if (source_ == kNoVertex)
+                            off = rng_.below(k - keep + 1);
+                        p.assign(cur.begin() + static_cast<std::ptrdiff_t>(off),
+                                 cur.begin() + static_cast<std::ptrdiff_t>(off + keep));
+                    }
+                    p = dfs_forward(so, p, ils_dfs);
+                    if (source_ == kNoVertex && !deadline_.expired())
+                        p = dfs_backward(so, p, ils_dfs);
+                }
+            }
             if (opt_.pto && !deadline_.expired())
                 p = pto_search(so, p, opt_.pto_stop);
             const Weight pv = path_value(p);
@@ -751,6 +1014,16 @@ private:
             {
                 cv = pv;
                 cur = std::move(p);
+            }
+            if (best_path_value_ > prev_global_best)
+            {
+                stagnant_rounds = 0;
+                cur = best_;
+                cv = best_path_value_;
+            }
+            else
+            {
+                ++stagnant_rounds;
             }
         }
     }
@@ -1035,6 +1308,10 @@ private:
     std::vector<Vertex> old_of_new_;
     Vertex source_ = kNoVertex;
     SccInfo scc_;
+    double sym_ratio_ = 0;
+    bool has_negative_ = false;
+    bool ap_2cycle_soup_ = false;
+    double ap_restart_seconds_ = 0;
     SolveResult res_;
     std::vector<Vertex> best_;
     Weight best_value_ = kNegInf;

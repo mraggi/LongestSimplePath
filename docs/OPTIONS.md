@@ -2,8 +2,8 @@
 
 ## Methods (`--method`)
 
-* `classic` — the 2018 schedule (paper v3 + code): 10 parameter sets; for each, forward DFS from 5 starts (ranked/random alternating) + erase 16 + backward DFS, then a PTO search; the same backward; a final PTO search. DFS runs stop after 0.1 s without improvement, PTO searches after 4 s without improvement (both configurable, also as work counts). It does **not** reproduce the 2018 reporting bugs (see `CHANGELOG.md`); everything else is faithful, including the quirks that can be switched off (`symmetric_in`, `in_score_typo`, `faithful_backward_greedy`, `largest_wcc`).
-* `ils` — anytime iterated local search built from the same components: DFS construction, PTO improvement, then repeatedly keep a random window of the incumbent (`ils_keep` fraction), re-extend it by DFS both ways and re-run the PTO search; accept if not worse. Runs until `--time` (or `ils_rounds` rounds). With `ap_init=1` it first solves the assignment relaxation, patches its cycles into a path, starts from that path if it is better than the DFS start, and stops as soon as a path reaches the certified bound.
+* `classic` — the 2018 schedule (paper v3 + code): 10 parameter sets; for each, forward DFS from 5 starts (ranked/random alternating) + erase 16 + backward DFS, then a PTO search; the same backward; a final PTO search. DFS runs stop after 0.1 s without improvement, PTO searches after 4 s without improvement (both configurable, also as work counts). It does **not** reproduce the 2018 reporting bugs (see `notes/understanding.md` §3); everything else is faithful, including the quirks that can be switched off (`symmetric_in`, `in_score_typo`, `faithful_backward_greedy`, `largest_wcc`).
+* `ils` — anytime iterated local search built from the same components: DFS construction, PTO improvement, then repeatedly keep a random window of the incumbent (`ils_keep` fraction), re-extend it by DFS both ways and re-run the PTO search; accept if not worse. Runs until `--time` (or `ils_rounds` rounds). With `ap_init=1` it also uses the assignment relaxation (`src/ap.cpp`: ε-scaling auction with an exact integer dual certificate) and cycle patching (`patch_ap`), stopping immediately whenever a path reaches the certified bound. Under `--preset auto` (**the default**), stage budgets and restart strategies are chosen dynamically from fast runtime probes and stagnation feedback rather than fixed timers.
 * `rdfs` — baseline: randomized DFS with random adjacency order and restarts from random vertices after `rdfs_steps` (default 10n) steps without improvement.
 * `greedy` — baseline: repeated randomized Warnsdorff greedy (choose the free neighbour with fewest free continuations; dead ends last; heaviest arc first on weighted graphs), extending the tail and then the head.
 * `gamm` — baseline: the mutation-based GA (GAMM) of Portugal, Antunes & Rocha (IEEE SMC 2010), re-implemented from the paper: degree-biased random initial paths grown in both directions, mutation = cut the path at a distance given by the adaptive perturbation pressure and regrow it (avoiding the old successor) at either end, duplicate removal, elitism (`ga_elite`), roulette selection, restart after `ga_stagnation` generations without improvement. Adaptation to digraphs: forward regrowth uses out-arcs/out-degrees, regrowth at the start uses in-arcs/in-degrees (the undirected original flips the path instead).
@@ -12,13 +12,41 @@ Rooted variant (`--source s`): paths must start at s. The graph is restricted to
 
 ## Presets
 
-`--preset newap` (**the default**, with `--time 10`) = `--preset new` + `ap_init=1`. `--preset new` (the iterated local search alone): `method=ils`, `border=dfs`, `heavy_first=1`, `symmetric_in=1`, `in_score_typo=0`, `faithful_backward_greedy=0`, `largest_wcc=0`, `skip_block=1`, `min_free=1`, `dfs_steps=100000` without time rule, `pto_passes=3` without time rule. `--preset 2018`: method `classic` with the values of the table below, faithful to the 2018 version of this code (commit 7bc5804). A preset resets all algorithmic options but keeps `--time`, `--seed` and `--source`; put it before any `--set`.
+* `--preset auto` (**the default**, with `--time 10`) — for a user who knows nothing about the graph: it decides at run time, from quick probes and from stagnation, how to spend the time limit. Its rules are below.
+* `--preset ap_pto` — fixed specialist (`--preset pto_ils` + `ap_init=1`, `ap_mode=always`, `ap_time_frac=1`, `dfs_first=0`, `escalate_ils=0`, `ap_restarts=0`): solves the exact assignment relaxation to completion first, patches its cycles, runs guided DFS, and improves the better start with fixed-window (`ils_keep=0.5`) PTO-ILS.
+* `--preset pto_ils` — pure combinatorial specialist (`ap_init=0`, `ap_mode=off`): `method=ils`, `border=dfs`, `heavy_first=1`, `symmetric_in=1`, `in_score_typo=0`, `faithful_backward_greedy=0`, `largest_wcc=0`, `skip_block=1`, `min_free=1`, `dfs_steps=100000` without time rule, `pto_passes=3` without time rule.
+* `--preset pto_contest` — the 2016–2018 method (`method=classic` with the values in the table below, faithful to the 2018 version of this code, commit 7bc5804). Its schedule was tuned for the Oracle MDC 2015 contest, which allowed exactly 1 second on one graph: 10 parameter sets, DFS bursts stopped after 0.1 s and PTO searches after 4 s without improvement. These timers do not grow with `--time`, so with long time limits or on very large graphs it says little about what the PTO local search can do; `pto_ils` is the same local search with an anytime schedule. Kept to reproduce the 2016 preprint.
+
+The presets `pto_ils`, `ap_pto` and `pto_contest` were called `new`, `newap` and `2018` until 2026-11-29; the old names are rejected with a message giving the new ones.
+
+A preset resets all algorithmic options while preserving `--time`, `--seed`, and `--source`; pass `--preset` before any `--set key=value` overrides.
+
+### The rules of `auto`
+
+`auto` is meant for a user who knows nothing about the graph and only says how long to search (`--time T`). It never uses fixed numbers of seconds: every limit is a fraction of `T` or is derived from times it measures during the run. The numbers below are the defaults; each has an option.
+
+**Before searching** (one pass over the arcs while loading): `ρ` = share of the positive-weight arcs `u→v` whose reverse arc `v→u` exists with the same weight. The graph counts as *symmetric* if `ρ ≥ 0.9` (`ap_sym_threshold`), no arc weight is negative, and no start vertex is given. On symmetric graphs the assignment relaxation falls apart into 2-cycles and is of little use.
+
+1. **First path** (at most 5 % of `T`, `dfs_time_frac`): guided depth-first search forward and backward. It usually stops much earlier, when it stops improving.
+2. **Assignment probe** (`ap_mode=probe`): the auction runs freely for 2 % of `T` (`ap_probe_frac`, at least 2 ms). On small and medium graphs it finishes inside this window. Otherwise:
+   * on a symmetric graph it is abandoned at the end of the probe;
+   * on other graphs it continues while it looks affordable: it is abandoned if its first ε-scaling phase alone takes more than `0.4·T / max(2, P/2)` (`P` = predicted number of phases), if the time per finished phase extrapolates to more than `1.8 × 0.4·T`, or if it reaches `0.4·T` (`ap_time_frac`) before half of the phases are done; once half are done it may run until `0.65·T`.
+
+   If it finishes, its value is a certified upper bound (the search stops as soon as a path reaches it) and its cycles are patched into a path.
+3. **Starting point**: the patched path if it is heavier than the DFS path, unless the graph is symmetric and more than half of the cycle vertices lie on 2-cycles. Otherwise, if the DFS was cut short at 5 % of `T`, it continues for up to another 25 % of `T`.
+4. **Local search until `T`** (or until a path reaches the bound). Each round keeps a piece of the current path, regrows it by DFS at both ends and improves it by gap openings. Let `k` be the number of rounds since the best path last improved:
+   * the kept piece is 50 % of the path while it improves; when it stagnates, it cycles through 75 %, 30 %, 85 %, 15 %, 50 % (`escalate_ils`), alternating gentle and drastic changes;
+   * every 3rd stagnant round, if the relaxation was useful (solved, graph not symmetric, patched path at least ¼ of the best path or negative weights present), it re-solves the assignment problem with randomly perturbed weights (0–25 % jitter), patches it, and continues from that path (`ap_restarts`). This is skipped if such restarts have already used 20 % of the elapsed time, or if the first auction took more than 5 % of the remaining time;
+   * otherwise every 5th stagnant round, the piece is replaced by a fresh depth-first search;
+   * every 4th round the neighbour order of the DFS changes.
+
+The constants were chosen while looking at the benchmark results (`benchmarks/`).
 
 ## Options (`--set key=value`)
 
-The column gives the value under `--preset 2018`; the presets `new` and `newap` change only the keys listed above.
+The column gives the value under `--preset pto_contest`; the presets `auto`, `ap_pto` and `pto_ils` change only the keys listed above.
 
-| key | 2018 value | meaning |
+| key | `pto_contest` value | meaning |
 |---|---|---|
 | `largest_wcc` | 1 | keep only the largest weakly connected component (2018) |
 | `rank` / `degree_rules` | 1 / 1 | rules 1 and 2–3 of the vertex orders |
@@ -42,10 +70,15 @@ The column gives the value under `--preset 2018`; the presets `new` and `newap` 
 | `random_gaps`, `reshuffle_each_gap`, `try_reverse` | 1, 0, 0 | gap order; reshuffle B per gap; also try reverse(B) |
 | `free_first` | 0 | emulate 2018 bug B1 (first path vertex treated as free in the opener; values may decrease; the best path seen is kept) |
 | `sideways`, `sideways_max` | 0, 1000 | probability of accepting equal-weight openings with a different vertex set (plateau moves; tried, not helpful, off) |
+| `max_gaps` | 0 | max gaps sampled per block per opening pass (0 = test all gaps) |
 | `ils_keep`, `ils_dfs_steps` | 0.5, 0 | ILS perturbation |
-| `init_path` | (none) | ILS: file with a starting path (original vertex ids, whitespace-separated); used if it is a valid path (starting at `--source` if given) better than the DFS start |
-| `ap_init` | 0 | ILS: start from the patched assignment relaxation (preset `newap`) |
-| `ils_rounds` | 0 | ILS: stop after this many rounds (0 = only the time limit); for deterministic runs |
+| `init_path` | (none) | ILS: file with a starting path (original vertex ids, whitespace-separated); used if it is a valid path (starting at `--source` if given) better than the DFS start. |
+| `ap_init`, `ap_mode` | 0, `off` | ILS assignment opening (`probe`, `auto`, `always`, `off`; preset `auto` uses `probe`, preset `ap_pto` uses `always`, preset `pto_ils` uses `off`) |
+| `ap_probe_frac`, `ap_time_frac` | 0.02, 0.40 | free timed probe fraction and soft time-cap fraction for `ap_mode=probe` (`<=0` or `>=1` on `ap_time_frac`: full budget) |
+| `ap_sym_threshold`, `ap_skip_min_edges` | 0.90, 50000 | positive-arc symmetry threshold (for `probe` and `auto`) and minimum edge count (for static `ap_mode=auto`) |
+| `dfs_first`, `dfs_time_frac` | 0, 0.05 | run initial quick DFS safety net before AP (`auto`: 1), capped at `dfs_time_frac * time` (extended up to $0.25 \cdot T$ if AP is skipped or collapses into symmetric 2-cycles) |
+| `escalate_ils`, `ap_restarts` | 0, 0 | multi-scale ILS window schedule + fresh DFS restarts (`auto`: 1), and stagnation-triggered randomized/perturbed-AP + cycle-patching restarts (`auto`: 1) |
+| `ils_rounds` | 0 | ILS: stop after this many rounds (0 = only the time limit) |
 | `rdfs_steps` | 0 (=10n) | rdfs restart rule |
 | `ga_population`, `ga_elite`, `ga_stagnation` | 100, 0.05, 15 | GAMM |
 
@@ -53,7 +86,7 @@ Determinism: with `--time 0` and only step-based stopping rules (`dfs_seconds=0 
 
 ## Output of `lsp solve`
 
-One JSON object: `value`, `num_vertices_path`, `check` (`ok` or the reason the internal checker rejected the path), `work_n`/`work_m` (graph actually searched), `read_seconds`, `preprocess_seconds`, `total_seconds`, counters (`dfs_steps`, `openings`, `open_passes`, `open_improvements`, `dp_vertices`, `sort_ops`, `pto_searches`, `restarts`), all `options`, `trajectory` = list of `[seconds since start of solve, value]` at every improvement, the assignment relaxation (`ap_solved`, `ap_certified`, `ap_bound_global`, `ap_bound` = upper bound on every path if certified and global, `ap_cycles`, `ap_patched`, `ap_seconds`, `patch_seconds`, ...), `proven_optimal`, and `path` with `--print-path` (vertex ids of the input file). Exit status 1 if the internal check fails.
+One JSON object: `value`, `num_vertices_path`, `check` (`ok` or the reason the internal checker rejected the path), `work_n`/`work_m` (graph actually searched), `read_seconds`, `preprocess_seconds`, `total_seconds`, counters (`dfs_steps`, `openings`, `open_passes`, `open_improvements`, `dp_vertices`, `sort_ops`, `pto_searches`, `restarts`), all `options`, `trajectory` = list of `[seconds since start of solve, value]` at every improvement, the assignment relaxation (`ap_*` fields, `proven_optimal`), and `path` with `--print-path` (vertex ids of the input file). Exit status 1 if the internal check fails.
 
 `lsp ap GRAPH [--source s] [--path-out FILE]` solves only the relaxation and the patching and prints the bound and the patched path's weight.
 
