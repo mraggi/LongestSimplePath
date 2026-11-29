@@ -21,7 +21,7 @@ A preset resets all algorithmic options while preserving `--time`, `--seed`, and
 
 ### The rules of `auto`
 
-`auto` is meant for a user who knows nothing about the graph and only says how long to search (`--time T`). It never uses fixed numbers of seconds: every limit is a fraction of `T` or is derived from times it measures during the run. The numbers below are the defaults; each has an option.
+`auto` is meant for a user who knows nothing about the graph and only says how long to search (`--time T`). It never uses fixed numbers of seconds: every limit is a fraction of `T`, or is derived from the size of the graph and from times it measures during the run. The numbers below are the defaults; each has an option.
 
 **Before searching** (one pass over the arcs while loading): `ρ` = share of the positive-weight arcs `u→v` whose reverse arc `v→u` exists with the same weight. The graph counts as *symmetric* if `ρ ≥ 0.9` (`ap_sym_threshold`), no arc weight is negative, and no start vertex is given. On symmetric graphs the assignment relaxation falls apart into 2-cycles and is of little use.
 

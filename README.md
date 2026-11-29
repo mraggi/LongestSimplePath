@@ -107,7 +107,7 @@ On directed graphs without much symmetry, such as random digraphs, the optimum h
 
 ### How `auto` spends the time
 
-`auto` is for a user who knows nothing about the graph and only says how long to search. It never uses a fixed number of seconds: every limit is a fraction of the time limit `T`, or is derived from times measured during the run.
+`auto` is for a user who knows nothing about the graph and only says how long to search. It never uses a fixed number of seconds: every limit is a fraction of the time limit `T`, or is derived from the size of the graph and from times measured during the run.
 
 1. **Look at the graph** (one pass while loading): is it *symmetric*, i.e. does almost every arc (90 %) have a reverse arc of the same weight, as in grids, road maps and undirected graphs? On such graphs part 3 is of little use.
 2. **First path**: depth-first search, for at most 5 % of `T` (usually much less).
