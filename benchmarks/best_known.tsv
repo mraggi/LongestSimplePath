@@ -106,17 +106,17 @@ rgg8_w_20000_h	heldout-random-geometric	20000	158544		1339891	this program	17635
 grid_w_158x158_h	heldout-grid-maze	19918	63074		903109	this program	1300970	assignment bound	no	
 ba3_w_20000_h	heldout-scale-free	20000	66152		650226	this program	755577	assignment bound	no	
 dagback_w_20000_h	heldout-dag-plus-back-arcs	20000	59331		419999	this program	504253	assignment bound	no	
-gnutella31	large-snap	62586	147892						no	
-slashdot_sign	large-snap	82140	549202						no	
-epinions_sign	large-snap	131828	840799						no	
-web_google	large-snap	875713	5105039						no	
-road_pa	large-road	1088092	3083796						no	
-wiki_talk	large-snap	2394385	5021410						no	
-go_13_3x4p1	large-go	794725	7694434	0					no	
-go_14_2x7	large-go	2557605	27086640	0					no	
-rgg8_w_500000	large-synth	500000	3991474						no	
-grid_w_1000x1000	large-synth	800265	2559262						no	
-er3_w_1000000	large-synth	1000000	2999992						no	
+gnutella31	large-snap	62586	147892		11111	this program	11157	assignment bound	no	certificates/gnutella31.path.gz
+slashdot_sign	large-snap	82140	549202		10976	this program	19628	assignment bound	no	certificates/slashdot_sign.path.gz
+epinions_sign	large-snap	131828	840799		15310	this program	30662	assignment bound	no	certificates/epinions_sign.path.gz
+web_google	large-snap	875713	5105039		142641	this program	341694	assignment bound	no	certificates/web_google.path.gz
+road_pa	large-road	1088092	3083796		168228	this program	1059398	assignment bound	no	certificates/road_pa.path.gz
+wiki_talk	large-snap	2394385	5021410		29616	this program	44861	assignment bound	no	certificates/wiki_talk.path.gz
+go_13_3x4p1	large-go	794725	7694434	0	218247	this program	380645	assignment bound	no	certificates/go_13_3x4p1.path.gz
+go_14_2x7	large-go	2557605	27086640	0	1209334	this program	1705116	assignment bound	no	certificates/go_14_2x7.path.gz
+rgg8_w_500000	large-synth	500000	3991474		14317752	this program	44091302	assignment bound	no	certificates/rgg8_w_500000.path.gz
+grid_w_1000x1000	large-synth	800265	2559262		9765169	this program	52511808	assignment bound	no	certificates/grid_w_1000x1000.path.gz
+er3_w_1000000	large-synth	1000000	2999992		47371322	this program	47419533	assignment bound	no	certificates/er3_w_1000000.path.gz
 planted4_u_1000000	large-synth	1000000	3999982		999999	planted Hamiltonian path	999999	planted Hamiltonian path	yes	
 chengyu_s2	rooted	4938	27417	2	953	this program	953	assignment bound	yes	
 oracle_movies_s1	rooted	13313	105619	1	42793	this program	42837	assignment bound	no	
