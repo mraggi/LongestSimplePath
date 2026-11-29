@@ -27,7 +27,7 @@ The code was rewritten from scratch in C++20. The 2016–2018 version is in the 
 
 ### Bugs of the 2018 code fixed
 1. The first vertex of every path produced by the improvement phase was dropped from the returned path, although its arc was counted in the reported weight. The reported value was therefore too high by one arc.
-2. A stale parent pointer in the dynamic program could produce invalid paths (consecutive vertices not joined by an arc). This happened in all runs on a graph with negative weights, and on some positively weighted random graphs.
+2. A stale parent pointer in the dynamic program could produce invalid paths (consecutive vertices not joined by an arc). This happened in all runs on the Bitcoin trust graph (weights 1–10) and in some runs on a Gnutella graph (unit weights).
 3. The incrementally maintained maximum ignored the unchanged prefix of the order in one case.
 
 Every returned path is now verified (`check` field of the output).

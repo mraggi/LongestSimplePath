@@ -2,7 +2,7 @@ name	family	n	m	weighted	source	known	sha256_16
 chengyu_s2	rooted	4938	27417	no	2		997d3440981dc1ee
 oracle_movies_s1	rooted	13313	105619	yes	1		5ac157342259c526
 gnutella04_s0	rooted	10876	39994	no	0		b6be32a7be3b9b07
-bitcoin_alpha_s1	rooted	3783	24186	yes	1		df5c543519e2ac36
+bitcoin_alpha_s1	rooted	3783	24186	yes	1		5789d46ea13d3dd0
 ca_grqc_s0	rooted	5242	28980	no	0		55872d395fb0ee3d
 taio_broughton_s0	rooted	134	268	yes	0		fd7f367f79adcd2b
 er3_u_20000_s1	rooted	20000	59996	no	1		f3970e7c4125ea92

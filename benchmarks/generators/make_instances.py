@@ -44,33 +44,79 @@ def read_el(path):
 
 # ------------------------------------------------------------------ literature instances
 
+LIT = ROOT / "benchmarks" / "external" / "literature"  # downloaded SNAP files; chengyu.txt and TAIO/ if obtained from their providers
+ORACLE_TITLES = ROOT / "benchmarks" / "data" / "oracle_mdc2015_titles.txt"
+SNAP_URL = "https://snap.stanford.edu/data/"
+SNAP = [  # (name, SNAP file, weighted, note); vertices renumbered in order of first appearance in the file
+    ("ca_grqc", "ca-GrQc.txt.gz", False, "SNAP ca-GrQc (both arc directions)"),
+    ("gnutella04", "p2p-Gnutella04.txt.gz", False, "SNAP p2p-Gnutella04"),
+    ("gnutella06", "p2p-Gnutella06.txt.gz", False, "SNAP p2p-Gnutella06"),
+    ("bitcoin_alpha", "soc-sign-bitcoinalpha.csv.gz", True, "SNAP soc-sign-bitcoin-alpha, weight = |rating| (1..10)"),
+    ("bitcoin_otc", "soc-sign-bitcoinotc.csv.gz", True, "SNAP soc-sign-bitcoin-otc, weight = |rating| (1..10)"),
+]
+
+
+def snap_graph(fn, weighted):
+    """SNAP edge list (or the bitcoin csv: source,target,rating,time) -> (n, arcs), vertices numbered in order of
+    first appearance; on the bitcoin trust networks the weight is the absolute value of the rating."""
+    import gzip, urllib.request
+    path = LIT / fn
+    if not path.exists():
+        LIT.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(SNAP_URL + fn, path)
+    ids, arcs = {}, []
+    for line in gzip.open(path, "rt"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        p = line.strip().split("," if fn.endswith(".csv.gz") else None)
+        u, v = (ids.setdefault(int(x), len(ids)) for x in p[:2])
+        arcs.append((u, v, abs(int(p[2]))) if weighted else (u, v))
+    return len(ids), arcs
+
+
+def movie_graph(path):
+    """The Oracle MDC 2015 digraph: titles sorted bytewise; an arc a -> b whenever a suffix of a starting after a
+    space is a proper prefix of b (b != a; the shortest such overlap counts), weighted by the number of characters
+    the chained title adds, len(a) + len(b) - 2 * overlap (the construction of the 2015 contest entry)."""
+    import bisect
+    raw = path.read_bytes().split(b"\n")
+    if raw and raw[-1] == b"":
+        raw.pop()
+    T = sorted(raw)
+    arcs = []
+    for i, t in enumerate(T):
+        added = set()
+        for l in range(len(t) - 1, 0, -1):
+            if t[l:l + 1] != b" ":
+                continue
+            suf = t[l + 1:]
+            k = bisect.bisect_left(T, suf)
+            while k < len(T) and T[k].startswith(suf):
+                if len(suf) < len(T[k]) and k != i and k not in added:
+                    arcs.append((i, k, len(t) + len(T[k]) - 2 * len(suf)))
+                    added.add(k)
+                k += 1
+    return len(T), arcs
+
+
 def networks():
-    if not NET.exists():
-        print(f"skipping the literature instances: {NET} not found (third-party files, see the benchmark README)")
-        return
-    for name, fn, w, note in [
-        ("chengyu", "chengyu.txt", False, "Chinese idiom chain digraph (P. Esperet, 2018)"),
-        ("ca_grqc", "cagrqc.txt", False, "SNAP ca-GrQc (both arc directions)"),
-        ("gnutella04", "p2pgnutella4.txt", False, "SNAP p2p-Gnutella04"),
-        ("gnutella06", "p2pgnutella6.txt", False, "SNAP p2p-Gnutella06"),
-        ("bitcoin_alpha", "Weighted/bitcoinalpha.txt", True, "SNAP soc-sign-bitcoin-alpha, weights -10..10"),
-        ("bitcoin_otc", "Weighted/bitcoinnotc.txt", True, "SNAP soc-sign-bitcoin-otc, weights -10..10"),
-    ]:
-        n, arcs = read_el(NET / fn)
+    chengyu = next((f for f in (NET / "chengyu.txt", LIT / "chengyu.txt") if f.exists()), None)
+    if chengyu:
+        n, arcs = read_el(chengyu)
+        write("chengyu", n, arcs, "literature", False, note="Chinese idiom chain digraph (P. Esperet, 2018)")
+    else:
+        print("skipping chengyu: not publicly available (see the benchmark README)")
+    for name, fn, w, note in SNAP:
+        n, arcs = snap_graph(fn, w)
         write(name, n, arcs, "literature", w, note=note)
-    # Oracle graph: built by the 2018 MovieGraph class (code/ref2018/dump_movie_graph.cpp)
-    src = OUT / "oracle_movies.el"
-    exe = ROOT / "build" / "code" / "dump_movie_graph"
-    if exe.exists():
-        subprocess.run([str(exe), str(ROOT / "code_2018" / "all_titles.txt"), str(src)], check=True)
-    if not src.exists():
-        print("skipping oracle_movies: needs the 2018 MovieGraph builder and the contest's title list")
-        return
-    n, arcs = read_el(src)
+    n, arcs = movie_graph(ORACLE_TITLES)
     write("oracle_movies", n, arcs, "literature", True, note="Oracle MDC 2015 movie titles, built by code_2018 MovieGraph")
 
 
 def taio():
+    global TAIO
+    if not TAIO.exists() and (LIT / "TAIO").exists():
+        TAIO = LIT / "TAIO"
     if not TAIO.exists():
         print(f"skipping the TAIO instances: {TAIO} not found (third-party files, see the benchmark README)")
         return
