@@ -59,7 +59,7 @@ def run_one(inst, label, args, seed, tlimit, man, outdir):
     if args and args[0] == "@cpsat":  # CP-SAT as an anytime baseline (Python), args: ["@cpsat", workers]
         cmd = [py, str(ROOT / "scripts/cpsat_heuristic.py"), str(g),
                "--time", str(tlimit), "--seed", str(seed), "--workers", args[1]]
-    elif args and args[0] == "@hybrid":  # newap then hinted CP-SAT (Python driver), args: ["@hybrid", key, value, ...]
+    elif args and args[0] == "@hybrid":  # ap_pto then hinted CP-SAT (Python driver), args: ["@hybrid", key, value, ...]
         cmd = [py, str(ROOT / "scripts/hybrid.py"), str(g),
                "--time", str(tlimit), "--seed", str(seed), "--lsp", str(outdir / "bin" / "lsp")] + args[1:]
     else:

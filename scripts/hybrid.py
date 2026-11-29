@@ -84,7 +84,7 @@ def main():
     nmax = int(arg("--nmax", "10000"))
     mmax = int(arg("--mmax", "100000"))
     sym_max = float(arg("--sym-max", "0.90"))
-    # lsp preset for stage 1; binaries frozen before 2026-11-29 only know the old name "newap"
+    # lsp preset of the first stage
     preset = arg("--preset", "ap_pto")
 
     n, m_est, sym_ratio, has_neg = inspect_header_and_symmetry(g, nmax, mmax)

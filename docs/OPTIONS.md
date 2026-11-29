@@ -17,8 +17,6 @@ Rooted variant (`--source s`): paths must start at s. The graph is restricted to
 * `--preset pto_ils` — pure combinatorial specialist (`ap_init=0`, `ap_mode=off`): `method=ils`, `border=dfs`, `heavy_first=1`, `symmetric_in=1`, `in_score_typo=0`, `faithful_backward_greedy=0`, `largest_wcc=0`, `skip_block=1`, `min_free=1`, `dfs_steps=100000` without time rule, `pto_passes=3` without time rule.
 * `--preset pto_contest` — the 2016–2018 method (`method=classic` with the values in the table below, faithful to the 2018 version of this code, commit 7bc5804). Its schedule was tuned for the Oracle MDC 2015 contest, which allowed exactly 1 second on one graph: 10 parameter sets, DFS bursts stopped after 0.1 s and PTO searches after 4 s without improvement. These timers do not grow with `--time`, so with long time limits or on very large graphs it says little about what the PTO local search can do; `pto_ils` is the same local search with an anytime schedule. Kept to reproduce the 2016 preprint.
 
-The presets `pto_ils`, `ap_pto` and `pto_contest` were called `new`, `newap` and `2018` until 2026-11-29; the old names are rejected with a message giving the new ones.
-
 A preset resets all algorithmic options while preserving `--time`, `--seed`, and `--source`; pass `--preset` before any `--set key=value` overrides.
 
 ### The rules of `auto`

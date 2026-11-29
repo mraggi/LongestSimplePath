@@ -52,8 +52,6 @@ Parallel arcs are merged (keeping the maximum weight) and loops are ignored.
 | `--preset pto_contest` | the 2016–2018 method. Its schedule was tuned for the Oracle MDC 2015 contest, which allowed 1 second on one graph, and its timers do not grow with `--time`; kept to reproduce the 2016 preprint |
 | `--method rdfs`, `greedy`, `gamm` | baselines: randomized DFS, Warnsdorff greedy, the mutation GA of Portugal, Antunes & Rocha (2010) |
 
-(`pto_ils`, `ap_pto` and `pto_contest` were called `new`, `newap` and `2018` until 2026-11-29; the old names are rejected with a message giving the new ones.)
-
 Every component can be switched with `--set key=value`; see [`docs/OPTIONS.md`](docs/OPTIONS.md).
 
 ### As a library
