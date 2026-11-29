@@ -429,7 +429,7 @@ TEST(Options, PresetsKeepTimeSeedAndSource)
 TEST(Options, UnknownPresetsAreRejected)
 {
     SolverOptions o;
-    for (const std::string p : {"nonsense", "new", "newap", "2018"})
+    for (const std::string p : {"nonsense", "fast", ""})
         EXPECT_THROW(o.apply_preset(p), std::invalid_argument) << p;
 }
 
