@@ -62,6 +62,8 @@ def run_one(inst, label, args, seed, tlimit, man, outdir):
     elif args and args[0] == "@hybrid":  # ap_pto then hinted CP-SAT (Python driver), args: ["@hybrid", key, value, ...]
         cmd = [py, str(ROOT / "scripts/hybrid.py"), str(g),
                "--time", str(tlimit), "--seed", str(seed), "--lsp", str(outdir / "bin" / "lsp")] + args[1:]
+    elif args and args[0] == "@lkh":  # LKH-3 through the exact ATSP reduction (Python driver), args: ["@lkh", option, ...]
+        cmd = [py, str(ROOT / "scripts/lkh_baseline.py"), str(g), "--time", str(tlimit), "--seed", str(seed)] + args[1:]
     else:
         cmd = [str(outdir / "bin" / "lsp"), "solve", str(g), "--time", str(tlimit), "--seed", str(seed), "--print-path"] + args
     if src != "":

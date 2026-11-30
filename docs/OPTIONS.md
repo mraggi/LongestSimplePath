@@ -77,6 +77,7 @@ The column gives the value under `--preset pto_contest`; the presets `auto`, `ap
 | `free_first` | 0 | emulate 2018 bug B1 (first path vertex treated as free in the opener; values may decrease; the best path seen is kept) |
 | `sideways`, `sideways_max` | 0, 1000 | probability of accepting equal-weight openings with a different vertex set (plateau moves; tried, not helpful, off) |
 | `max_gaps` | 0 | max gaps sampled per block per opening pass (0 = test all gaps) |
+| `local_search`, `rot_max` | `pto`, 2000 | local search of the ILS: `pto` (gap openings) or `rot` (baseline for symmetric unrooted graphs: Pósa rotations, extensions and insertions of one or two free vertices; stops after `rot_max` rotations without a heavier path) |
 | `ils_keep`, `ils_dfs_steps` | 0.5, 0 | ILS perturbation |
 | `init_path` | (none) | ILS: file with a starting path (original vertex ids, whitespace-separated); used if it is a valid path (starting at `--source` if given) better than the DFS start. |
 | `ap_init`, `ap_mode` | 0, `off` | ILS assignment opening (`probe`, `auto`, `always`, `off`; preset `auto` uses `probe`, preset `ap_pto` uses `always`, preset `pto_ils` uses `off`) |

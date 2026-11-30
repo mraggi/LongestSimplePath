@@ -26,7 +26,7 @@ go_4135458444	go	17767	112572	0	3140	literature	3276	literature	no
 er3_u_2000	erdos-renyi	2000	5989		1677	CP-SAT	1677	CP-SAT	yes	certificates/er3_u_2000.path.gz
 er8_u_2000	erdos-renyi	2000	15967		1999	CP-SAT	1999	CP-SAT	yes	certificates/er8_u_2000.path.gz
 planted4_u_2000	planted-hamiltonian	2000	7987		1999	planted Hamiltonian path	1999	planted Hamiltonian path	yes	certificates/planted4_u_2000.path.gz
-rgg8_u_2000	random-geometric	2000	15584		1974	this program	1995	condensation bound	no	certificates/rgg8_u_2000.path.gz
+rgg8_u_2000	random-geometric	2000	15584		1980	this program	1995	condensation bound	no	certificates/rgg8_u_2000.path.gz
 grid_u_50x50	grid-maze	2012	6342		1784	this program	1865	CP-SAT	no	
 ba3_u_2000	scale-free	2000	6581		1283	this program	1283	CP-SAT	yes	certificates/ba3_u_2000.path.gz
 dagback_u_2000	dag-plus-back-arcs	2000	5890		849	CP-SAT	849	CP-SAT	yes	certificates/dagback_u_2000.path.gz

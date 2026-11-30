@@ -22,7 +22,9 @@ The code was rewritten from scratch in C++20. The 2016–2018 version is in the 
   * an independent SciPy check of the bound (`scripts/verify_ap_bound.py`);
   * unit tests;
   * baselines: randomized DFS, Warnsdorff greedy, the mutation GA of Portugal, Antunes & Rocha (2010);
-  * a CP-SAT hybrid for small graphs (`scripts/hybrid.py`).
+  * a CP-SAT hybrid for small graphs (`scripts/hybrid.py`);
+  * a Pósa rotation baseline for symmetric graphs: the iterated local search with rotations, extensions and insertions of one or two free vertices instead of gap openings (`--preset pto_ils --set local_search=rot`);
+  * LKH-3 through an exact reduction to the asymmetric TSP, for graphs with a few thousand vertices (`scripts/lkh_baseline.py`; needs an LKH-3 binary: `--lkh PATH` or the environment variable `LKH`).
 * **Benchmarks** (`benchmarks/`): instance generators with the hash of every instance, the experiment runner and the benchmark specifications.
 * Every component can be switched off for experiments (`--set key=value`, see `docs/OPTIONS.md`). The 2016–2018 method is available as `--preset pto_contest`.
 

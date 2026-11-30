@@ -212,6 +212,14 @@ void SolverOptions::set(const std::string& key, const std::string& value)
         dfs_stop.steps_without_improvement = i64();
     else if (key == "pto")
         pto = b();
+    else if (key == "local_search" || key == "ls")
+    {
+        if (value != "pto" && value != "rot")
+            throw std::invalid_argument("bad local_search (expected pto|rot): " + value);
+        local_search = value;
+    }
+    else if (key == "rot_max")
+        rot_max = i64();
     else if (key == "pto_each_dfs")
         pto_each_dfs = b();
     else if (key == "pto_mode")
@@ -371,6 +379,8 @@ std::map<std::string, std::string> SolverOptions::describe() const
     m["dfs_steps"] = str(dfs_stop.steps_without_improvement);
     m["pto"] = str(pto);
     m["pto_each_dfs"] = str(pto_each_dfs);
+    m["local_search"] = local_search;
+    m["rot_max"] = str(rot_max);
     m["pto_mode"] = pto_mode == PtoMode::Open ? "open" : "reimpose";
     m["pto_seconds"] = str(pto_stop.seconds_without_improvement);
     m["pto_passes"] = str(pto_stop.steps_without_improvement);
@@ -794,6 +804,280 @@ private:
     std::vector<Vertex> dfs_backward_full(const SearchOrders& so) { return dfs_backward_full(so, deadline_); }
 
     // ---- PTO search (2018 pto_search)
+    // ---- the local search of the ILS: gap openings (pto_search) or, as a baseline on symmetric graphs, rotations
+    std::vector<Vertex> local_search(const SearchOrders& so, const std::vector<Vertex>& start)
+    {
+        if (opt_.local_search == "rot")
+            return rot_search(start);
+        return pto_search(so, start, opt_.pto_stop);
+    }
+
+    // Baseline local search for symmetric graphs (every arc has its reverse, with the same weight), unrooted:
+    // Posa rotations, extensions and insertions. The path is undirected; it lives in buf[lo, hi) with pos[v] its index
+    // (-1: free). Extension: append a free neighbour at an end (Warnsdorff's rule; heaviest arc first on weighted
+    // graphs). Rotation at the end t through a path neighbour x of t that is not t's path neighbour: join t to x and drop
+    // the edge from x towards t, which reverses the segment between them; the vertex after x becomes the new end (a
+    // random walk on paths with the same vertex set). Insertion: put one free vertex u, or two adjacent free vertices
+    // u, v, between consecutive path vertices a, b when this gains weight (on a grid, a free vertex pair beside an edge
+    // of the path). The search stops after rot_max rotations without a heavier path and returns the heaviest path seen.
+    std::vector<Vertex> rot_search(const std::vector<Vertex>& start)
+    {
+        if (source_ != kNoVertex || has_negative_ || sym_ratio_ < 1.0 - 1e-12)
+            throw std::invalid_argument("local_search=rot needs a symmetric unrooted graph without negative weights");
+        ++res_.pto_searches;
+        const auto N = static_cast<std::int64_t>(g_.num_vertices());
+        auto& buf = rot_buf_;
+        auto& pos = rot_pos_;
+        buf.assign(static_cast<std::size_t>(2 * N + 2), 0);
+        pos.assign(static_cast<std::size_t>(N), -1);
+        std::int64_t lo = 0;
+        std::int64_t hi = 0;
+        auto place = [&](const std::vector<Vertex>& p) {
+            for (std::int64_t i = lo; i < hi; ++i)
+                pos[static_cast<std::size_t>(buf[static_cast<std::size_t>(i)])] = -1;
+            lo = N - static_cast<std::int64_t>(p.size()) / 2;
+            hi = lo + static_cast<std::int64_t>(p.size());
+            for (std::int64_t i = lo; i < hi; ++i)
+            {
+                buf[static_cast<std::size_t>(i)] = p[static_cast<std::size_t>(i - lo)];
+                pos[static_cast<std::size_t>(p[static_cast<std::size_t>(i - lo)])] = i;
+            }
+        };
+        auto at = [&](std::int64_t i) { return buf[static_cast<std::size_t>(i)]; };
+        auto is_free = [&](Vertex v) { return pos[static_cast<std::size_t>(v)] == -1; }; // -2: taken by an insertion
+        auto wt = [&](Vertex a, Vertex b) { return *g_.arc_weight(a, b); };
+        auto snapshot = [&] { return std::vector<Vertex>(buf.begin() + lo, buf.begin() + hi); };
+        const bool unit = g_.is_unit_weight();
+        auto free_deg = [&](Vertex v) {
+            int c = 0;
+            for (const auto& a : g_.out(v))
+                c += is_free(a.v) ? 1 : 0;
+            return c;
+        };
+
+        place(start);
+        Weight cur = path_value(start);
+        Weight best_val = cur;
+        std::vector<Vertex> best = start;
+        bool best_stale = false; // cur > value of `best`, snapshot pending
+
+        // extend one end (side 0: the end at hi - 1, side 1: the end at lo); returns false if no free neighbour
+        auto extend = [&](int side) {
+            if (hi - lo == 0)
+                return false;
+            const Vertex t = side == 0 ? at(hi - 1) : at(lo);
+            Vertex pick = kNoVertex;
+            Weight pw = 0;
+            long long best_key = 0;
+            std::uint64_t ties = 0;
+            for (const auto& a : g_.out(t))
+            {
+                if (!is_free(a.v))
+                    continue;
+                long long deg = free_deg(a.v);
+                if (deg == 0)
+                    deg = 1LL << 40; // dead ends last
+                const long long key = unit ? deg : -a.w * (1LL << 42) + deg;
+                if (pick == kNoVertex || key < best_key)
+                {
+                    pick = a.v;
+                    pw = a.w;
+                    best_key = key;
+                    ties = 1;
+                }
+                else if (key == best_key && rng_.below(++ties) == 0)
+                {
+                    pick = a.v;
+                    pw = a.w;
+                }
+            }
+            if (pick == kNoVertex || (!unit && pw <= 0))
+                return false;
+            if (side == 0)
+            {
+                if (hi >= 2 * N + 2)
+                    place(snapshot());
+                buf[static_cast<std::size_t>(hi)] = pick;
+                pos[static_cast<std::size_t>(pick)] = hi++;
+            }
+            else
+            {
+                if (lo <= 0)
+                    place(snapshot());
+                buf[static_cast<std::size_t>(--lo)] = pick;
+                pos[static_cast<std::size_t>(pick)] = lo;
+            }
+            cur += pw;
+            return true;
+        };
+        // one sweep of insertions of one or two free vertices between consecutive path vertices (greedy, no conflicts)
+        std::vector<char> edge_used;
+        std::vector<std::pair<std::int64_t, std::vector<Vertex>>> ins; // (index of a, vertices to put after it)
+        auto insert_sweep = [&] {
+            const auto k = hi - lo;
+            if (k < 2)
+                return false;
+            edge_used.assign(static_cast<std::size_t>(k), 0);
+            ins.clear();
+            std::vector<Vertex> taken;
+            for (Vertex u = 0; u < static_cast<Vertex>(N); ++u)
+            {
+                if (!is_free(u))
+                    continue;
+                bool done = false;
+                for (const auto& au : g_.out(u))
+                {
+                    const std::int64_t ia = pos[static_cast<std::size_t>(au.v)];
+                    if (done || ia < 0)
+                        continue;
+                    for (int dir = -1; dir <= 1 && !done; dir += 2)
+                    {
+                        const std::int64_t ib = ia + dir;
+                        if (ib < lo || ib >= hi)
+                            continue;
+                        const std::int64_t e = std::min(ia, ib) - lo; // edge (e, e + 1) of the path
+                        if (edge_used[static_cast<std::size_t>(e)])
+                            continue;
+                        const Vertex b = at(ib);
+                        const Weight wab = wt(au.v, b);
+                        // one vertex: a - u - b
+                        if (auto wub = g_.arc_weight(u, b); wub && au.w + *wub - wab > 0)
+                        {
+                            cur += au.w + *wub - wab;
+                            ins.push_back({std::min(ia, ib), dir > 0 ? std::vector<Vertex>{u} : std::vector<Vertex>{u}});
+                            edge_used[static_cast<std::size_t>(e)] = 1;
+                            pos[static_cast<std::size_t>(u)] = -2; // taken
+                            taken.push_back(u);
+                            done = true;
+                            break;
+                        }
+                        // two vertices: a - u - v - b
+                        for (const auto& uv : g_.out(u))
+                        {
+                            if (!is_free(uv.v) || uv.v == u)
+                                continue;
+                            auto wvb = g_.arc_weight(uv.v, b);
+                            if (!wvb || au.w + uv.w + *wvb - wab <= 0)
+                                continue;
+                            cur += au.w + uv.w + *wvb - wab;
+                            // listed in path order after index min(ia, ib)
+                            ins.push_back({std::min(ia, ib), dir > 0 ? std::vector<Vertex>{u, uv.v} : std::vector<Vertex>{uv.v, u}});
+                            edge_used[static_cast<std::size_t>(e)] = 1;
+                            pos[static_cast<std::size_t>(u)] = -2;
+                            pos[static_cast<std::size_t>(uv.v)] = -2;
+                            taken.push_back(u);
+                            taken.push_back(uv.v);
+                            done = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (ins.empty())
+                return false;
+            std::ranges::sort(ins, {}, &std::pair<std::int64_t, std::vector<Vertex>>::first);
+            std::vector<Vertex> p;
+            p.reserve(static_cast<std::size_t>(k) + taken.size());
+            std::size_t j = 0;
+            for (std::int64_t i = lo; i < hi; ++i)
+            {
+                p.push_back(at(i));
+                for (; j < ins.size() && ins[j].first == i; ++j)
+                    p.insert(p.end(), ins[j].second.begin(), ins[j].second.end());
+            }
+            for (Vertex x : taken)
+                pos[static_cast<std::size_t>(x)] = -1;
+            place(p);
+            return true;
+        };
+        // one random rotation at a random end; returns false if neither end has a rotation
+        auto rotate = [&] {
+            if (hi - lo < 3)
+                return false;
+            for (int attempt = 0; attempt < 2; ++attempt)
+            {
+                const int side = static_cast<int>(rng_.below(2)) ^ attempt;
+                const Vertex t = side == 0 ? at(hi - 1) : at(lo);
+                const std::int64_t skip = side == 0 ? hi - 2 : lo + 1; // t's path neighbour
+                Vertex x = kNoVertex;
+                Weight wxt = 0;
+                std::uint64_t cnt = 0;
+                for (const auto& a : g_.out(t))
+                {
+                    const std::int64_t ix = pos[static_cast<std::size_t>(a.v)];
+                    if (ix < 0 || ix == skip)
+                        continue;
+                    if (rng_.below(++cnt) == 0)
+                    {
+                        x = a.v;
+                        wxt = a.w;
+                    }
+                }
+                if (x == kNoVertex)
+                    continue;
+                const std::int64_t ix = pos[static_cast<std::size_t>(x)];
+                std::int64_t l = 0;
+                std::int64_t r = 0;
+                if (side == 0)
+                {
+                    cur += wxt - wt(x, at(ix + 1));
+                    l = ix + 1;
+                    r = hi - 1;
+                }
+                else
+                {
+                    cur += wxt - wt(at(ix - 1), x);
+                    l = lo;
+                    r = ix - 1;
+                }
+                std::reverse(buf.begin() + l, buf.begin() + r + 1);
+                for (std::int64_t i = l; i <= r; ++i)
+                    pos[static_cast<std::size_t>(at(i))] = i;
+                ++res_.open.openings;
+                return true;
+            }
+            return false;
+        };
+
+        std::int64_t since = 0;
+        std::int64_t rotations = 0;
+        auto note = [&] {
+            if (cur > best_val)
+            {
+                best_val = cur;
+                best_stale = true;
+                since = 0;
+                record(cur);
+            }
+        };
+        while (!deadline_.expired() && since < opt_.rot_max)
+        {
+            while (extend(0) || extend(1))
+                note();
+            if (rotations % 32 == 0 && insert_sweep())
+            {
+                note();
+                continue;
+            }
+            if (best_stale)
+            {
+                best = snapshot();
+                best_stale = false;
+            }
+            if (!rotate())
+                break;
+            ++rotations;
+            ++since;
+            note(); // a rotation can gain on weighted graphs
+        }
+        if (best_stale)
+            best = snapshot();
+        for (std::int64_t i = lo; i < hi; ++i)
+            pos[static_cast<std::size_t>(at(i))] = -1;
+        offer(best, best_val);
+        return best;
+    }
+
     std::vector<Vertex> pto_search(const SearchOrders& so, const std::vector<Vertex>& start, StopRule stop)
     {
         ++res_.pto_searches;
@@ -1098,7 +1382,7 @@ private:
         if (proven_optimal())
             return;
         if (opt_.pto && !deadline_.expired())
-            cur = pto_search(so, cur, opt_.pto_stop);
+            cur = local_search(so, cur);
         if (sh_ != nullptr)
             sh_->ready.store(true); // helpers may start
         ils_loop(so, std::move(cur));
@@ -1186,7 +1470,7 @@ private:
                 }
             }
             if (opt_.pto && !deadline_.expired())
-                p = pto_search(so, p, opt_.pto_stop);
+                p = local_search(so, p);
             const Weight pv = path_value(p);
             if (pv >= cv)
             {
@@ -1504,6 +1788,8 @@ private:
     double ap_restart_seconds_ = 0;
     SolveResult res_;
     std::vector<Vertex> best_;
+    std::vector<Vertex> rot_buf_;        // rot_search
+    std::vector<std::int64_t> rot_pos_; // rot_search
     Weight best_value_ = kNegInf;
     Weight best_path_value_ = kNegInf;
     Weight bound_ = std::numeric_limits<Weight>::max(); // certified upper bound of the whole problem

@@ -53,6 +53,9 @@ struct SolverOptions
     bool pto_incremental = true;
     OpenerOptions opener;
     std::int64_t sideways_max = 1000;        // plateau moves without improvement before a PTO search stops
+    std::string local_search = "pto";      // ils: pto (gap openings) | rot (baseline: Posa rotations, extensions and
+                                             //   insertions of one or two free vertices; symmetric unrooted graphs only)
+    std::int64_t rot_max = 2000;             // rot: rotations without improvement before the local search stops
 
     // ILS (modern schedule) and adaptive AP/DFS scheduling: see solver.cpp
     double ils_keep_fraction = 0.5;          // fraction of the path kept when perturbing
