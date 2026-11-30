@@ -698,8 +698,10 @@ TEST(Solver, AdaptiveScheduleDetectsSymmetryAndRespectsUserOverrides)
     oa.seed = 3;
     auto ra = solve(ga, oa);
     EXPECT_TRUE(check_path(ga, ra.best.vertices, ra.best.value).ok);
-    if (ra.proven_optimal)
-        EXPECT_EQ(ra.best.value, ra.ap.bound);
+    if (ra.proven_optimal) // by the assignment bound or, if compiled in, by CP-SAT
+        EXPECT_EQ(ra.best.value, brute_force(ga));
+    if (ra.ap.solved)
+        EXPECT_LE(ra.best.value, ra.ap.bound);
 
     // 4. Explicit override ap_mode=always forces AP even on symmetric graph
     SolverOptions o2 = o1;
@@ -714,4 +716,128 @@ TEST(Solver, AdaptiveScheduleDetectsSymmetryAndRespectsUserOverrides)
     o3.set("max_gaps", "4");
     auto r3 = solve(g, o3);
     EXPECT_TRUE(check_path(g, r3.best.vertices, r3.best.value).ok);
+}
+
+TEST(Parallel, PortfolioPathsAreValidAndUsuallyOptimalOnTinyGraphs)
+{
+    Rng rng(31);
+    int optimal = 0;
+    for (int t = 0; t < 30; ++t)
+    {
+        const auto n = static_cast<Vertex>(rng.between(2, 10));
+        auto g = random_digraph(n, 0.35, rng, t % 2 ? 1 : 9);
+        const Vertex s = t % 3 == 0 ? static_cast<Vertex>(rng.below(n)) : kNoVertex;
+        const Weight opt = brute_force(g, s);
+        SolverOptions o; // auto
+        o.time_limit = 0.1;
+        o.threads = 4;
+        o.seed = static_cast<std::uint64_t>(t);
+        o.source = s;
+        auto r = solve(g, o);
+        auto chk = check_path(g, r.best.vertices, r.best.value, s != kNoVertex ? std::optional<Vertex>(s) : std::nullopt);
+        EXPECT_TRUE(chk.ok) << chk.message;
+        EXPECT_LE(r.best.value, opt);
+        EXPECT_EQ(r.threads, 4);
+        EXPECT_EQ(r.ls_workers + r.cpsat_workers, 4);
+        if (r.proven_optimal)
+            EXPECT_EQ(r.best.value, opt);
+        ASSERT_FALSE(r.trajectory.empty());
+        EXPECT_EQ(r.trajectory.back().value, r.best.value);
+        optimal += r.best.value == opt ? 1 : 0;
+    }
+    EXPECT_GE(optimal, 28);
+}
+
+TEST(Options, ThreadsSurvivePresetsAndDefaultToAll)
+{
+    SolverOptions d;
+    EXPECT_EQ(d.threads, 0);
+    EXPECT_GE(resolved_threads(d), 1);
+    SolverOptions o;
+    o.set("threads", "3");
+    o.set("preset", "ap_pto");
+    EXPECT_EQ(o.threads, 3);
+    EXPECT_EQ(resolved_threads(o), 3);
+    EXPECT_THROW(o.set("cpsat", "maybe"), std::invalid_argument);
+}
+
+TEST(CPSAT, CircuitModelIsExactOnTinyGraphs)
+{
+    if (!cpsat_available())
+        GTEST_SKIP() << "built without CP-SAT";
+    Rng rng(41);
+    for (int t = 0; t < 30; ++t)
+    {
+        const auto n = static_cast<Vertex>(rng.between(1, 9));
+        auto g = random_digraph(n, 0.35, rng, t % 2 ? 1 : 9);
+        const Vertex s = t % 3 == 0 ? static_cast<Vertex>(rng.below(n)) : kNoVertex;
+        const Weight opt = brute_force(g, s);
+        const Digraph h = s != kNoVertex ? g.without_in_arcs(s) : g;
+        std::vector<Vertex> last;
+        Weight last_value = kNegInf;
+        const auto r = solve_cpsat(h, s, 1, 0, static_cast<std::uint64_t>(t), nullptr, [&](const std::vector<Vertex>& p, Weight v) {
+            last = p;
+            last_value = v;
+        });
+        EXPECT_EQ(r.status, "OPTIMAL");
+        EXPECT_EQ(r.value, opt);
+        EXPECT_TRUE(r.bound_valid);
+        EXPECT_EQ(r.bound, opt);
+        EXPECT_EQ(last_value, opt);
+        auto chk = check_path(g, last, last_value, s != kNoVertex ? std::optional<Vertex>(s) : std::nullopt);
+        EXPECT_TRUE(chk.ok) << chk.message;
+    }
+}
+
+TEST(CPSAT, AutoSkipsSymmetricGraphsRootedOrNot)
+{
+    if (!cpsat_available())
+        GTEST_SKIP() << "built without CP-SAT";
+    std::vector<Edge> es; // symmetric 8x8 grid
+    for (Vertex u = 0; u < 64; ++u)
+    {
+        if (u % 8 + 1 < 8)
+        {
+            es.push_back({u, u + 1, 2});
+            es.push_back({u + 1, u, 2});
+        }
+        if (u + 8 < 64)
+        {
+            es.push_back({u, u + 8, 3});
+            es.push_back({u + 8, u, 3});
+        }
+    }
+    Digraph g(64, es);
+    for (Vertex s : {kNoVertex, Vertex{0}})
+    {
+        SolverOptions o;
+        o.time_limit = 0.3;
+        o.threads = 3;
+        o.source = s;
+        auto r = solve(g, o);
+        EXPECT_EQ(r.cpsat_workers, 0) << "source " << s;
+        EXPECT_EQ(r.ls_workers, 3);
+        EXPECT_TRUE(check_path(g, r.best.vertices, r.best.value, s != kNoVertex ? std::optional<Vertex>(s) : std::nullopt).ok);
+    }
+}
+
+TEST(CPSAT, PortfolioUsesCpsatAndProvesOptimality)
+{
+    if (!cpsat_available())
+        GTEST_SKIP() << "built without CP-SAT";
+    Rng rng(43);
+    auto g = random_digraph(30, 0.15, rng, 9);
+    SolverOptions o;
+    o.time_limit = 5;
+    o.threads = 3;
+    o.set("cpsat", "on");
+    o.set("cpsat_workers", "1");
+    auto r = solve(g, o);
+    EXPECT_EQ(r.cpsat_workers, 1);
+    EXPECT_EQ(r.ls_workers, 2);
+    EXPECT_EQ(r.cpsat.status, "OPTIMAL");
+    EXPECT_TRUE(r.proven_optimal);
+    EXPECT_EQ(r.best.value, r.cpsat.bound);
+    EXPECT_TRUE(check_path(g, r.best.vertices, r.best.value).ok);
+    EXPECT_LT(r.total_seconds, 4.5); // everybody stops once optimality is proven
 }

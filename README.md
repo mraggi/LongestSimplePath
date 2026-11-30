@@ -6,7 +6,7 @@ A previous version of this code won the Oracle MDC 2015 coding challenge.
 
 ## Build
 
-Requirements: a C++20 compiler (tested with GCC 16), CMake ≥ 3.20, and optionally GoogleTest for the tests.
+Requirements: a C++20 compiler (tested with GCC 16), CMake ≥ 3.20, and optionally GoogleTest for the tests and Google OR-Tools for CP-SAT (see below).
 
 ```sh
 cmake -S . -B build -G Ninja        # Release (-O3) by default
@@ -15,17 +15,26 @@ ninja -C build
 ./build/lsp_example                 # minimal library example
 ```
 
+**Optional: CP-SAT.** If CMake finds Google OR-Tools (tested with 9.15), `lsp` links its constraint solver CP-SAT, and with more than one thread `auto` runs it alongside the local search on small directed graphs (see [below](#threads-and-cp-sat)). CP-SAT is third-party software; without it everything else works the same. The simplest way is Google's prebuilt C++ archive for your system from the [OR-Tools releases](https://github.com/google/or-tools/releases) (e.g. `or-tools_amd64_ubuntu-24.04_cpp_v9.15.6755.tar.gz`; unpack anywhere):
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/or-tools_..._cpp_v9.15.6755
+```
+
+The configure step prints `CP-SAT: using OR-Tools ...` or `CP-SAT: OR-Tools not found`; `lsp solve` reports `cpsat_available` in its output. `-DLSP_WITH_CPSAT=OFF` builds without it even if it is installed.
+
 ## Usage
 
 ```sh
 ./build/lsp solve graph.el --path-out best.path       # search for 10 s (the default), write the best path
 ./build/lsp solve graph.el --time 60 --source 0        # search for 60 s; paths must start at vertex 0
+./build/lsp solve graph.el --threads 1                 # one thread (default: all hardware threads)
 ./build/lsp ap graph.el                                # only the upper bound and the fast initial path
 ./build/lsp info graph.el                              # size, strong components, condensation depth
 ./build/lsp_check graph.el best.path                   # verify a path file
 ```
 
-The search stops at the time limit (`--time`, default 10 s; `--time 0` means no limit), or earlier if the path reaches the upper bound, which proves it optimal. `--seed S` (default 1) fixes the random choices.
+The search stops at the time limit (`--time`, default 10 s; `--time 0` means no limit), or earlier if the path reaches an upper bound, which proves it optimal. `--seed S` (default 1) fixes the random choices; runs are reproducible only with `--threads 1` and work-based limits (see [`docs/OPTIONS.md`](docs/OPTIONS.md)).
 
 **Input.** By default an edge list with 0-based vertices: a header line `n m`, then one line `u v [w]` per arc (weight 1 if omitted). Other formats, with `--format`:
 * `adjlist`: the 1-based adjacency lists of Farnebäck's [Go Game Graphs](https://github.com/GunnarFarneback/GoGameGraphs);
@@ -38,6 +47,7 @@ Parallel arcs are merged (keeping the maximum weight) and loops are ignored.
 * `value`, and `check` (`ok` if the returned path was verified);
 * `ap_bound`: the upper bound (valid when `ap_certified` and `ap_bound_global` are true);
 * `proven_optimal`;
+* `threads`, `worker_best` (best value of each local-search thread) and, when CP-SAT ran, `cpsat_status`, `cpsat_value`, `cpsat_bound`;
 * `trajectory`: the time and value of every improvement;
 * timings and counters;
 * with `--print-path`, the path itself.
@@ -46,7 +56,7 @@ Parallel arcs are merged (keeping the maximum weight) and loops are ignored.
 
 | option | what it is |
 |---|---|
-| `--preset auto` | **the default**: decides at run time how much of the time limit to spend on the assignment relaxation, and restarts the local search when it stagnates |
+| `--preset auto` | **the default**: decides at run time how much of the time limit to spend on the assignment relaxation, restarts the local search when it stagnates, and uses all hardware threads (`--threads`) |
 | `--preset ap_pto` | always solves the assignment relaxation to the end first, then the local search with a fixed schedule |
 | `--preset pto_ils` | the local search alone, without the assignment relaxation |
 | `--preset pto_contest` | the 2016–2018 method. Its schedule was tuned for the Oracle MDC 2015 contest, which allowed 1 second on one graph, and its timers do not grow with `--time`; kept to reproduce the 2016 preprint |
@@ -74,7 +84,7 @@ Link against the `lsp` CMake target. The full program is [`examples/minimal.cpp`
 
 * `pathcheck.py GRAPH PATHFILE [SOURCE]`: an independent checker sharing no code with the solver (path file: whitespace-separated 0-based vertex ids).
 * `verify_ap_bound.py GRAPH [--source s]`: recomputes the upper bound with SciPy, as an independent check of `ap_bound`.
-* `hybrid.py GRAPH --time T --seed S --lsp build/lsp [--source s]`: runs `lsp` for a third of the time and then hands its path as a hint to Google's CP-SAT solver (third-party; needs `pip install ortools`) for the rest, on graphs with at most 10⁴ vertices and 10⁵ arcs that are not symmetric. On small random digraphs this finds better paths and can prove optimality. See [CP-SAT](#optional-polishing-with-cp-sat-not-part-of-this-method).
+* `hybrid.py GRAPH --time T --seed S --lsp build/lsp [--source s]`: runs `lsp` for a third of the time and then hands its path as a hint to Google's CP-SAT solver (third-party; needs `pip install ortools`) for the rest, on graphs with at most 10⁴ vertices and 10⁵ arcs that are not symmetric. On small random digraphs this finds better paths and can prove optimality. See [CP-SAT](#cp-sat-optional-third-party).
 * `cpsat_heuristic.py`: the CP-SAT model used by `hybrid.py`, also usable on its own.
 
 ## How it works
@@ -115,11 +125,21 @@ On directed graphs without much symmetry, such as random digraphs, the optimum h
 4. **Start the local search** from the better of the two paths (if that is the DFS path and it was cut short, the DFS gets up to another 25 % of `T`).
 5. **Local search until `T`**, or until a path reaches the upper bound, which proves it optimal. When it stops improving, it changes the size of the piece of the path it keeps (75 %, 30 %, 85 %, 15 %, 50 %, alternating small and large changes). Every 5th unsuccessful round it restarts from a fresh depth-first search. On graphs where the relaxation was useful, every 3rd unsuccessful round it restarts from the patched solution of a randomly perturbed assignment problem, using at most 20 % of the time so far.
 
+#### Threads and CP-SAT
+
+By default `auto` uses all hardware threads; `--threads 1` gives exactly the schedule above.
+
+6. **CP-SAT alongside** (only if built with OR-Tools): on a graph that is not symmetric, with at most 20 000 vertices and 10⁵ arcs, Google's CP-SAT solves the exact model of the problem (below) from the start, on all threads but one (at most 16). On such graphs, given some seconds, it is often the strongest method and can prove optimality.
+7. **Helpers** on the other threads: once the first local search has ended, they run more rounds of step 5 from the best path so far, each with its own random seed.
+8. **Sharing**: every thread (CP-SAT included) reports its paths to a shared incumbent; after every round a local-search thread continues from it if it is heavier. When a path meets a bound (the assignment relaxation's or CP-SAT's), all threads stop.
+
+On our benchmark with 8 threads and 60 s, CP-SAT alongside makes the difference on small directed graphs (up to 31 % heavier paths than with one thread); the helpers change the result by −0.5 % to +1.3 %. On larger graphs the first local search often takes the whole time limit, and the extra threads stay idle. CP-SAT with 16 threads used up to 7 GB of memory on a graph with 8·10⁴ arcs.
+
 The exact rules and their options are in [`docs/OPTIONS.md`](docs/OPTIONS.md#the-rules-of-auto). The constants were chosen on the benchmark in [`benchmarks/`](benchmarks/README.md).
 
-### Optional: polishing with CP-SAT (not part of this method)
+### CP-SAT (optional, third-party)
 
-[CP-SAT](https://developers.google.com/optimization) is a constraint-programming solver by Google (OR-Tools); it is third-party software, not part of this program, and not needed to build or run it. `scripts/hybrid.py` encodes the problem for CP-SAT with its circuit constraint (the cycle through the dummy vertex d is the path, every other vertex takes a self-loop) and gives it the path found by `lsp` as a starting hint. On small directed graphs (up to about 10⁴ vertices) CP-SAT often improves the path and can prove optimality. On larger graphs, and on symmetric ones, it rarely finds anything useful in the same time, so `hybrid.py` leaves them to `lsp` alone.
+[CP-SAT](https://developers.google.com/optimization) is a constraint-programming solver by Google (OR-Tools); it is third-party software and not needed to build or run this program. The problem is encoded with its circuit constraint: the cycle through the dummy vertex d is the path, and every other vertex takes a self-loop. When `lsp` is built with OR-Tools, `auto` runs this model on spare threads (above). On small directed graphs (up to about 2·10⁴ vertices) CP-SAT often finds the best paths and can prove optimality; on larger graphs, and on symmetric ones, it rarely finds anything useful in the same time, so it is not started there. The older script `scripts/hybrid.py` (Python, `pip install ortools`) instead runs `lsp` for a third of the time and hands its path to single-threaded CP-SAT as a hint.
 
 ## Benchmarks
 

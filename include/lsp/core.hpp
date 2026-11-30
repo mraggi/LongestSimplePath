@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <limits>
@@ -107,10 +108,12 @@ private:
     Clock::time_point start_;
 };
 
-// Absolute deadline; "never" is represented by time_point::max().
+// Absolute deadline; "never" is represented by time_point::max(). If `flag` is set, the deadline also
+// expires as soon as *flag becomes true (used to stop all threads of a parallel solve).
 struct Deadline
 {
     Clock::time_point when = Clock::time_point::max();
+    const std::atomic<bool>* flag = nullptr;
 
     static Deadline never() { return {}; }
     static Deadline in(double seconds)
@@ -120,7 +123,10 @@ struct Deadline
         return {Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds))};
     }
     [[nodiscard]] bool is_never() const { return when == Clock::time_point::max(); }
-    [[nodiscard]] bool expired() const { return !is_never() && Clock::now() >= when; }
+    [[nodiscard]] bool expired() const
+    {
+        return (flag != nullptr && flag->load(std::memory_order_relaxed)) || (!is_never() && Clock::now() >= when);
+    }
 };
 
 } // namespace lsp

@@ -1,8 +1,8 @@
 // Command line interface.
 //
-//   lsp solve GRAPH [--format F] [--preset P] [--method M] [--time T] [--seed S] [--source V]
+//   lsp solve GRAPH [--format F] [--preset P] [--method M] [--time T] [--seed S] [--source V] [--threads K]
 //                   [--set key=value]... [--path-out FILE] [--print-path]
-//   (default: preset auto, 10 s; --time 0 = no limit)
+//   (default: preset auto, 10 s, all hardware threads; --time 0 = no limit)
 //   lsp info  GRAPH [--format F]
 //   lsp convert GRAPH OUT [--format F]      (writes the 0-based edge-list format)
 //
@@ -19,8 +19,8 @@ void usage()
 {
     std::cerr << "usage:\n"
                  "  lsp solve GRAPH [--format F] [--preset auto|ap_pto|pto_ils|pto_contest] [--method classic|ils|rdfs|greedy|gamm] [--time T] [--seed S]\n"
-                 "            [--source V] [--set key=value]... [--path-out FILE] [--print-path]\n"
-                 "            (defaults: --preset auto --time 10 --seed 1; --time 0 = no limit)\n"
+                 "            [--source V] [--threads K] [--set key=value]... [--path-out FILE] [--print-path]\n"
+                 "            (defaults: --preset auto --time 10 --seed 1 --threads 0 = all hardware threads; --time 0 = no limit)\n"
                  "  lsp info GRAPH [--format F]\n"
                  "  lsp ap GRAPH [--format F] [--source V] [--path-out FILE]   (assignment bound + patched path only)\n"
                  "  lsp convert GRAPH OUT [--format F]\n";
@@ -158,6 +158,8 @@ int main(int argc, char** argv)
                 opt.set("seed", next());
             else if (a == "--source")
                 opt.set("source", next());
+            else if (a == "--threads")
+                opt.set("threads", next());
             else if (a == "--set")
             {
                 const std::string kv = next();
@@ -226,6 +228,21 @@ int main(int argc, char** argv)
               << ", \"ap_restart_improvements\": " << a.restart_improvements
               << ", \"patch_merged\": " << a.patch.merged << ", \"patch_lossy\": " << a.patch.lossy
               << ", \"patch_left\": " << a.patch.left << ", \"patch_extended\": " << a.patch.extended;
+        }
+        o << ", \"threads\": " << res.threads << ", \"ls_workers\": " << res.ls_workers << ", \"worker_best\": [";
+        for (std::size_t k = 0; k < res.worker_best.size(); ++k)
+            o << (k ? ", " : "") << res.worker_best[k];
+        o << "], \"worker_roles\": [";
+        for (std::size_t k = 0; k < res.worker_roles.size(); ++k)
+            o << (k ? ", " : "") << '"' << res.worker_roles[k] << '"';
+        o << "], \"cpsat_available\": " << (lsp::cpsat_available() ? "true" : "false");
+        if (!res.cpsat.status.empty())
+        {
+            const auto& c = res.cpsat;
+            o << ", \"cpsat_workers\": " << res.cpsat_workers << ", \"cpsat_status\": \"" << c.status << "\", \"cpsat_value\": "
+              << (c.value == lsp::kNegInf ? std::string("null") : std::to_string(c.value)) << ", \"cpsat_bound\": "
+              << (c.bound_valid ? std::to_string(c.bound) : std::string("null")) << ", \"cpsat_solutions\": " << c.solutions
+              << ", \"cpsat_seconds\": " << c.seconds << ", \"cpsat_build_seconds\": " << c.build_seconds;
         }
         o << ", \"proven_optimal\": " << (res.proven_optimal ? "true" : "false") << ", \"options\": {";
         bool first = true;

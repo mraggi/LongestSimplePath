@@ -1,9 +1,13 @@
 #include "lsp/solver.hpp"
 
+#include <atomic>
+#include <exception>
 #include <fstream>
-
+#include <memory>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 
 namespace lsp {
 
@@ -102,10 +106,12 @@ void SolverOptions::apply_preset(const std::string& name)
     const double t = time_limit;
     const std::uint64_t s = seed;
     const Vertex src = source;
+    const int th = threads;
     *this = SolverOptions(Base2018{});
     time_limit = t;
     seed = s;
     source = src;
+    threads = th;
     if (name == "pto_contest")
         return;
     method = "ils";
@@ -313,6 +319,26 @@ void SolverOptions::set(const std::string& key, const std::string& value)
         ga_elite = d();
     else if (key == "ga_stagnation")
         ga_stagnation = static_cast<int>(i64());
+    else if (key == "threads")
+        threads = static_cast<int>(i64());
+    else if (key == "share_after")
+        share_after = static_cast<int>(i64());
+    else if (key == "share_reset")
+        share_reset = b();
+    else if (key == "ls_threads")
+        ls_threads = static_cast<int>(i64());
+    else if (key == "cpsat")
+    {
+        if (value != "auto" && value != "on" && value != "off")
+            throw std::invalid_argument("cpsat must be auto, on or off");
+        cpsat = value;
+    }
+    else if (key == "cpsat_workers")
+        cpsat_workers = static_cast<int>(i64());
+    else if (key == "cpsat_max_n")
+        cpsat_max_n = static_cast<Vertex>(i64());
+    else if (key == "cpsat_max_m")
+        cpsat_max_m = static_cast<std::size_t>(i64());
     else
         throw std::invalid_argument("unknown option: " + key);
 }
@@ -384,6 +410,14 @@ std::map<std::string, std::string> SolverOptions::describe() const
     m["ga_population"] = str(ga_population);
     m["ga_elite"] = str(ga_elite);
     m["ga_stagnation"] = str(ga_stagnation);
+    m["threads"] = str(threads);
+    m["share_after"] = str(share_after);
+    m["share_reset"] = str(share_reset);
+    m["ls_threads"] = str(ls_threads);
+    m["cpsat"] = cpsat;
+    m["cpsat_workers"] = str(cpsat_workers);
+    m["cpsat_max_n"] = str(cpsat_max_n);
+    m["cpsat_max_m"] = str(cpsat_max_m);
     return m;
 }
 
@@ -391,13 +425,173 @@ std::map<std::string, std::string> SolverOptions::describe() const
 
 namespace {
 
+// The searched digraph (largest weak component, or the part reachable from the source without arcs into it),
+// shared read-only by all workers of a parallel solve.
+struct Prepared
+{
+    Digraph g;
+    std::vector<Vertex> old_of_new;
+    Vertex source = kNoVertex;
+    bool bound_global = false; // a bound on g bounds the whole problem
+    SccInfo scc;
+    double sym_ratio = 0;      // fraction of positive-weight arcs u->v with a matching v->u of equal weight
+    bool has_negative = false;
+};
+
+Prepared prepare(const Digraph& input, const SolverOptions& opt)
+{
+    Prepared P;
+    const Vertex n = input.num_vertices();
+    std::vector<char> keep(static_cast<std::size_t>(n), 1);
+    if (opt.source != kNoVertex)
+    {
+        if (opt.source < 0 || opt.source >= n)
+            throw std::invalid_argument("source out of range");
+        keep = reachable_from(input, opt.source);
+    }
+    else if (opt.largest_wcc_only && n > 0)
+    {
+        std::int32_t cnt = 0;
+        auto w = weak_components(input, cnt);
+        std::vector<std::int32_t> sz(static_cast<std::size_t>(cnt), 0);
+        for (auto c : w)
+            ++sz[static_cast<std::size_t>(c)];
+        const auto big = static_cast<std::int32_t>(std::ranges::max_element(sz) - sz.begin());
+        for (Vertex v = 0; v < n; ++v)
+            keep[static_cast<std::size_t>(v)] = static_cast<char>(w[static_cast<std::size_t>(v)] == big);
+    }
+    P.g = input.induced(keep, P.old_of_new);
+    if (opt.source != kNoVertex)
+    {
+        for (Vertex v = 0; v < P.g.num_vertices(); ++v)
+            if (P.old_of_new[static_cast<std::size_t>(v)] == opt.source)
+                P.source = v;
+        P.g = P.g.without_in_arcs(P.source);
+    }
+    // a bound on g_ bounds the whole problem unless vertices were dropped for another reason
+    // than unreachability from the source
+    P.bound_global = opt.source != kNoVertex || P.g.num_vertices() == n;
+    P.scc = compute_scc(P.g);
+    // Measure positive-arc symmetry and presence of negative weights in O(m) via two-pointer scan
+    std::size_t pos_arcs = 0;
+    std::size_t sym_pos_arcs = 0;
+    P.has_negative = false;
+    for (Vertex u = 0; u < P.g.num_vertices(); ++u)
+    {
+        const auto oa = P.g.out(u);
+        const auto ia = P.g.in(u);
+        std::size_t j = 0;
+        for (const auto& a : oa)
+        {
+            if (a.w < 0)
+                P.has_negative = true;
+            if (a.w > 0)
+            {
+                ++pos_arcs;
+                while (j < ia.size() && ia[j].v < a.v)
+                    ++j;
+                if (j < ia.size() && ia[j].v == a.v && ia[j].w == a.w)
+                    ++sym_pos_arcs;
+            }
+        }
+    }
+    P.sym_ratio = pos_arcs > 0 ? static_cast<double>(sym_pos_arcs) / static_cast<double>(pos_arcs) : 0.0;
+    return P;
+}
+
+// symmetric graph without negative weights: the assignment optimum is a soup of 2-cycles
+bool symmetric_trap(const Prepared& P, const SolverOptions& opt)
+{
+    return P.source == kNoVertex && !P.has_negative && P.sym_ratio >= opt.ap_sym_threshold;
+}
+
+// The incumbent shared by the workers of a parallel solve (paths in the numbering of Prepared::g).
+struct Shared
+{
+    explicit Shared(Stopwatch c) : clock(c) {}
+    Stopwatch clock;
+    std::mutex mu;
+    std::vector<Vertex> best;                // guarded by mu
+    Weight best_value = kNegInf;             // guarded by mu
+    std::vector<TrajectoryPoint> trajectory; // guarded by mu
+    std::atomic<Weight> recorded{kNegInf};
+    std::atomic<Weight> value{kNegInf};      // weight of `best`
+    std::atomic<Weight> bound{std::numeric_limits<Weight>::max()};
+    std::atomic<bool> stop{false};           // the incumbent reached a certified bound
+    std::atomic<bool> ready{false};          // worker 0 has finished its first local search: helpers may start
+
+    void record(Weight v)
+    {
+        if (v <= recorded.load(std::memory_order_relaxed))
+            return;
+        const std::lock_guard lk(mu);
+        if (v > recorded.load(std::memory_order_relaxed))
+        {
+            recorded.store(v);
+            trajectory.push_back({clock.seconds(), v});
+        }
+    }
+    void offer(const std::vector<Vertex>& p, Weight v)
+    {
+        if (p.empty())
+            return;
+        if (v > value.load(std::memory_order_relaxed))
+        {
+            const std::lock_guard lk(mu);
+            if (v > best_value)
+            {
+                best = p;
+                best_value = v;
+                value.store(v);
+            }
+        }
+        record(v);
+        check();
+    }
+    void set_bound(Weight b)
+    {
+        Weight cur = bound.load();
+        while (b < cur && !bound.compare_exchange_weak(cur, b))
+        {
+        }
+        check();
+    }
+    void check()
+    {
+        if (value.load() >= bound.load())
+            stop.store(true);
+    }
+    std::vector<Vertex> get()
+    {
+        const std::lock_guard lk(mu);
+        return best;
+    }
+};
+
 class Solver
 {
 public:
-    Solver(const Digraph& input, const SolverOptions& opt) : opt_(opt), rng_(opt.seed)
+    // sequential solve
+    Solver(const Digraph& input, const SolverOptions& opt)
+        : opt_(opt), rng_(opt.seed), deadline_(Deadline::in(opt.time_limit)),
+          prep_(std::make_shared<const Prepared>(prepare(input, opt))), g_(prep_->g), old_of_new_(prep_->old_of_new),
+          source_(prep_->source), scc_(prep_->scc), sym_ratio_(prep_->sym_ratio), has_negative_(prep_->has_negative),
+          bound_global_(prep_->bound_global)
     {
-        deadline_ = Deadline::in(opt.time_limit);
-        prepare(input);
+        init_report();
+    }
+    // one worker of a parallel solve: shared graph, clock, deadline and incumbent
+    Solver(std::shared_ptr<const Prepared> prep, const SolverOptions& opt, Shared* sh, Stopwatch clock, Deadline dl)
+        : opt_(opt), rng_(opt.seed), clock_(clock), deadline_(dl), prep_(std::move(prep)), sh_(sh), g_(prep_->g),
+          old_of_new_(prep_->old_of_new), source_(prep_->source), scc_(prep_->scc), sym_ratio_(prep_->sym_ratio),
+          has_negative_(prep_->has_negative), bound_global_(prep_->bound_global)
+    {
+        init_report();
+    }
+
+private:
+    void init_report()
+    {
         res_.preprocess_seconds = clock_.seconds();
         res_.work_vertices = g_.num_vertices();
         res_.work_edges = g_.num_edges();
@@ -405,6 +599,7 @@ public:
         res_.has_negative = has_negative_;
     }
 
+public:
     SolveResult run()
     {
         if (g_.num_vertices() > 0)
@@ -413,6 +608,8 @@ public:
             offer({source_ != kNoVertex ? source_ : 0}, 0);
             if (opt_.method == "classic")
                 classic();
+            else if (opt_.method == "ils" && opt_.helper && sh_ != nullptr)
+                helper_ils();
             else if (opt_.method == "ils")
                 ils();
             else if (opt_.method == "rdfs")
@@ -434,66 +631,6 @@ public:
     }
 
 private:
-    // ---- preparation
-    void prepare(const Digraph& input)
-    {
-        const Vertex n = input.num_vertices();
-        std::vector<char> keep(static_cast<std::size_t>(n), 1);
-        if (opt_.source != kNoVertex)
-        {
-            if (opt_.source < 0 || opt_.source >= n)
-                throw std::invalid_argument("source out of range");
-            keep = reachable_from(input, opt_.source);
-        }
-        else if (opt_.largest_wcc_only && n > 0)
-        {
-            std::int32_t cnt = 0;
-            auto w = weak_components(input, cnt);
-            std::vector<std::int32_t> sz(static_cast<std::size_t>(cnt), 0);
-            for (auto c : w)
-                ++sz[static_cast<std::size_t>(c)];
-            const auto big = static_cast<std::int32_t>(std::ranges::max_element(sz) - sz.begin());
-            for (Vertex v = 0; v < n; ++v)
-                keep[static_cast<std::size_t>(v)] = static_cast<char>(w[static_cast<std::size_t>(v)] == big);
-        }
-        g_ = input.induced(keep, old_of_new_);
-        if (opt_.source != kNoVertex)
-        {
-            for (Vertex v = 0; v < g_.num_vertices(); ++v)
-                if (old_of_new_[static_cast<std::size_t>(v)] == opt_.source)
-                    source_ = v;
-            g_ = g_.without_in_arcs(source_);
-        }
-        // a bound on g_ bounds the whole problem unless vertices were dropped for another reason
-        // than unreachability from the source
-        bound_global_ = opt_.source != kNoVertex || g_.num_vertices() == n;
-        scc_ = compute_scc(g_);
-        // Measure positive-arc symmetry and presence of negative weights in O(m) via two-pointer scan
-        std::size_t pos_arcs = 0;
-        std::size_t sym_pos_arcs = 0;
-        has_negative_ = false;
-        for (Vertex u = 0; u < g_.num_vertices(); ++u)
-        {
-            const auto oa = g_.out(u);
-            const auto ia = g_.in(u);
-            std::size_t j = 0;
-            for (const auto& a : oa)
-            {
-                if (a.w < 0)
-                    has_negative_ = true;
-                if (a.w > 0)
-                {
-                    ++pos_arcs;
-                    while (j < ia.size() && ia[j].v < a.v)
-                        ++j;
-                    if (j < ia.size() && ia[j].v == a.v && ia[j].w == a.w)
-                        ++sym_pos_arcs;
-                }
-            }
-        }
-        sym_ratio_ = pos_arcs > 0 ? static_cast<double>(sym_pos_arcs) / static_cast<double>(pos_arcs) : 0.0;
-    }
-
     // ---- incumbent
     void record(Weight v)
     {
@@ -502,6 +639,8 @@ private:
             best_value_ = v;
             res_.trajectory.push_back({clock_.seconds(), v});
         }
+        if (sh_ != nullptr)
+            sh_->record(v);
     }
     void offer(const std::vector<Vertex>& p, Weight v)
     {
@@ -512,6 +651,8 @@ private:
             best_ = p;
             best_path_value_ = v;
         }
+        if (sh_ != nullptr)
+            sh_->offer(p, v);
         record(v);
     }
     ValueSink sink()
@@ -788,10 +929,7 @@ private:
     }
 
     // ---- assignment-relaxation opening (ap.hpp): bound, patched path, early stop at the bound
-    bool is_symmetric_trap() const
-    {
-        return source_ == kNoVertex && !has_negative_ && sym_ratio_ >= opt_.ap_sym_threshold;
-    }
+    bool is_symmetric_trap() const { return symmetric_trap(*prep_, opt_); }
 
     bool should_skip_ap_static() const
     {
@@ -808,7 +946,9 @@ private:
             return deadline_;
         const double rem = std::max(0.0, opt_.time_limit - clock_.seconds());
         const double cap = std::min(rem, frac * opt_.time_limit);
-        return Deadline::in(cap);
+        Deadline d = Deadline::in(cap);
+        d.flag = deadline_.flag;
+        return d;
     }
 
     std::vector<Vertex> ap_opening()
@@ -865,7 +1005,11 @@ private:
         for (const auto& c : ap.cycles)
             rep.cycle_vertices += c.size();
         if (ap.certified && bound_global_)
+        {
             bound_ = ap.bound;
+            if (sh_ != nullptr)
+                sh_->set_bound(ap.bound);
+        }
         Stopwatch sp;
         auto p = patch_ap(g_, ap, source_, &rep.patch);
         rep.patch_seconds = sp.seconds();
@@ -896,7 +1040,10 @@ private:
         return p;
     }
 
-    [[nodiscard]] bool proven_optimal() const { return best_path_value_ >= bound_; }
+    [[nodiscard]] bool proven_optimal() const
+    {
+        return best_path_value_ >= bound_ || (sh_ != nullptr && sh_->stop.load(std::memory_order_relaxed));
+    }
 
     void ils()
     {
@@ -952,6 +1099,24 @@ private:
             return;
         if (opt_.pto && !deadline_.expired())
             cur = pto_search(so, cur, opt_.pto_stop);
+        if (sh_ != nullptr)
+            sh_->ready.store(true); // helpers may start
+        ils_loop(so, std::move(cur));
+    }
+
+    // parallel solve: a helper starts from the shared incumbent once worker 0 has finished its first local search
+    void helper_ils()
+    {
+        SearchOrders so = make_orders(g_, scc_, next_params(0), opt_.ordering, rng_);
+        while (!sh_->ready.load() && !deadline_.expired())
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if (deadline_.expired())
+            return;
+        ils_loop(so, sh_->get());
+    }
+
+    void ils_loop(SearchOrders& so, std::vector<Vertex> cur)
+    {
         Weight cv = path_value(cur);
         StopRule ils_dfs = opt_.dfs_stop;
         if (opt_.ils_dfs_steps > 0)
@@ -1037,6 +1202,16 @@ private:
             else
             {
                 ++stagnant_rounds;
+            }
+            // parallel solve: a worker continues from the shared incumbent if it is heavier (share_after < 0: after
+            // every round; k > 0: after k rounds without improvement)
+            if (sh_ != nullptr && opt_.share_after != 0 && (opt_.share_after < 0 || stagnant_rounds >= opt_.share_after)
+                && sh_->value.load(std::memory_order_relaxed) > cv)
+            {
+                cur = sh_->get();
+                cv = path_value(cur);
+                if (opt_.share_reset)
+                    stagnant_rounds = 0;
             }
         }
     }
@@ -1317,27 +1492,150 @@ private:
     Rng rng_;
     Stopwatch clock_;
     Deadline deadline_;
-    Digraph g_;
-    std::vector<Vertex> old_of_new_;
-    Vertex source_ = kNoVertex;
-    SccInfo scc_;
-    double sym_ratio_ = 0;
-    bool has_negative_ = false;
+    std::shared_ptr<const Prepared> prep_;
+    Shared* sh_ = nullptr; // parallel solve: the shared incumbent
+    const Digraph& g_;
+    const std::vector<Vertex>& old_of_new_;
+    const Vertex source_;
+    const SccInfo& scc_;
+    const double sym_ratio_;
+    const bool has_negative_;
+    const bool bound_global_;
     double ap_restart_seconds_ = 0;
     SolveResult res_;
     std::vector<Vertex> best_;
     Weight best_value_ = kNegInf;
     Weight best_path_value_ = kNegInf;
-    bool bound_global_ = false;
     Weight bound_ = std::numeric_limits<Weight>::max(); // certified upper bound of the whole problem
 };
 
+// Parallel solve. Worker 0 runs the sequential schedule of `opt`. Helpers (ls_threads) join once its first local search
+// has ended and run iterated-local-search rounds from the shared incumbent with other seeds. On small directed graphs
+// CP-SAT (if compiled in) runs alongside from the start, without a hint: on such graphs it is the strongest method given
+// enough time, and in our experiments a hint from the local search often made it worse. Every worker offers its paths
+// to the shared incumbent and continues from it when it is heavier (share_after).
+SolveResult solve_portfolio(const Digraph& input, const SolverOptions& opt, int nthreads)
+{
+    const Stopwatch clock;
+    Shared sh(clock);
+    Deadline dl = Deadline::in(opt.time_limit);
+    dl.flag = &sh.stop;
+    auto prep = std::make_shared<const Prepared>(prepare(input, opt));
+    const Prepared& P = *prep;
+    const double prep_seconds = clock.seconds();
+
+    bool use_cp = false;
+    if (opt.cpsat == "on")
+    {
+        if (!cpsat_available())
+            throw std::invalid_argument("cpsat=on, but this build of lsp has no CP-SAT");
+        use_cp = P.g.num_vertices() > 0;
+    }
+    else if (opt.cpsat == "auto") // on symmetric graphs CP-SAT is hopeless, rooted or not, with or without negative weights
+        use_cp = cpsat_available() && P.g.num_vertices() > 0 && P.g.num_vertices() <= opt.cpsat_max_n
+                 && P.g.num_edges() <= opt.cpsat_max_m && P.sym_ratio < opt.ap_sym_threshold;
+    int cpw = 0;
+    if (use_cp)
+        cpw = std::clamp(opt.cpsat_workers > 0 ? opt.cpsat_workers : std::min(16, nthreads - 1), 1, nthreads - 1);
+    const int ls = std::min(nthreads - cpw, opt.ls_threads > 0 ? opt.ls_threads : nthreads);
+
+    // worker 0 runs the sequential schedule; the helpers wait until its first local search on the starting path has
+    // ended, then run more rounds of the iterated local search from the shared incumbent with their own seeds
+    std::vector<SolverOptions> wo(static_cast<std::size_t>(ls), opt);
+    std::vector<std::string> roles(static_cast<std::size_t>(ls), "main");
+    for (int k = 1; k < ls; ++k)
+    {
+        auto& o = wo[static_cast<std::size_t>(k)];
+        o.seed = opt.seed + 1000003ULL * static_cast<std::uint64_t>(k);
+        o.ap_init = false;
+        o.ap_mode = "off";
+        o.ap_restarts = false;
+        o.helper = true;
+        roles[static_cast<std::size_t>(k)] = "helper";
+    }
+
+    std::vector<SolveResult> results(static_cast<std::size_t>(ls));
+    std::vector<std::exception_ptr> errors(static_cast<std::size_t>(ls) + 1);
+    CpsatResult cpres;
+    {
+        std::vector<std::jthread> threads;
+        for (int k = 0; k < ls; ++k)
+            threads.emplace_back([&, k] {
+                try
+                {
+                    Solver s(prep, wo[static_cast<std::size_t>(k)], &sh, clock, dl);
+                    results[static_cast<std::size_t>(k)] = s.run();
+                }
+                catch (...)
+                {
+                    errors[static_cast<std::size_t>(k)] = std::current_exception();
+                    sh.stop.store(true);
+                }
+            });
+        if (use_cp)
+            threads.emplace_back([&] {
+                try
+                {
+                    const double rest = opt.time_limit > 0 ? std::max(0.01, opt.time_limit - clock.seconds()) : 0.0;
+                    cpres = solve_cpsat(P.g, P.source, cpw, rest, opt.seed, &sh.stop,
+                                        [&](const std::vector<Vertex>& p, Weight v) { sh.offer(p, v); });
+                    if (cpres.bound_valid && P.bound_global)
+                        sh.set_bound(cpres.bound);
+                }
+                catch (...)
+                {
+                    errors.back() = std::current_exception();
+                }
+            });
+    }
+    for (const auto& e : errors)
+        if (e)
+            std::rethrow_exception(e);
+
+    SolveResult res = std::move(results[0]);
+    for (const auto& r : results)
+        res.worker_best.push_back(r.best.value);
+    res.worker_roles = roles;
+    const std::vector<Vertex> best = sh.get();
+    if (!best.empty())
+    {
+        res.best.vertices.clear();
+        for (Vertex v : best)
+            res.best.vertices.push_back(P.old_of_new[static_cast<std::size_t>(v)]);
+        res.best.value = sh.value.load();
+    }
+    {
+        const std::lock_guard lk(sh.mu);
+        res.trajectory = sh.trajectory;
+    }
+    res.preprocess_seconds = prep_seconds;
+    res.proven_optimal = sh.value.load() >= sh.bound.load();
+    res.threads = nthreads;
+    res.ls_workers = ls;
+    res.cpsat = cpres;
+    res.cpsat_workers = cpw;
+    res.total_seconds = clock.seconds();
+    return res;
+}
+
 } // namespace
+
+int resolved_threads(const SolverOptions& opt)
+{
+    if (opt.threads > 0)
+        return opt.threads;
+    return std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+}
 
 SolveResult solve(const Digraph& g, const SolverOptions& opt)
 {
-    Solver s(g, opt);
-    return s.run();
+    const int nthreads = opt.method == "ils" ? resolved_threads(opt) : 1;
+    if (nthreads <= 1)
+    {
+        Solver s(g, opt);
+        return s.run();
+    }
+    return solve_portfolio(g, opt, nthreads);
 }
 
 } // namespace lsp

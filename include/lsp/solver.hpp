@@ -2,6 +2,7 @@
 #pragma once
 
 #include "lsp/ap.hpp"
+#include "lsp/cpsat.hpp"
 #include "lsp/dfs.hpp"
 #include "lsp/pto.hpp"
 
@@ -28,6 +29,7 @@ struct SolverOptions
     double time_limit = 0;           // seconds (0 = no limit); kDefaultTimeLimit when default-constructed
     std::uint64_t seed = 1;
     Vertex source = kNoVertex;       // rooted variant: paths must start here
+    int threads = 0;                 // method ils: threads of the parallel portfolio (0: all hardware threads; 1: sequential)
     bool largest_wcc_only = true;    // 2018 keeps only the largest weakly connected component
 
     // vertex orders / DFS guidance
@@ -73,6 +75,20 @@ struct SolverOptions
     bool escalate_ils = false;               // ils: vary perturbation keep-fraction and fresh restarts when stagnant
     bool ap_restarts = false;                // ils: run perturbed-weight AP+patching escapes when stagnant and AP is fast
 
+    // parallel solve (method ils, threads > 1): worker 0 runs the sequential schedule above; helpers join once its first
+    // local search has ended and run more ILS rounds from the shared incumbent with other seeds; CP-SAT (if compiled in)
+    // runs alongside on small directed graphs. All share the incumbent.
+    int ls_threads = 0;                      // local-search threads: worker 0 + helpers (0: all threads not given to CP-SAT)
+    int share_after = -1;                    // a worker continues from the shared incumbent if it is heavier: after this many
+                                             // rounds without improvement (-1: after every round; 0: never)
+    bool share_reset = false;                // adopting the shared incumbent counts as an improvement (restarts the escalation)
+    bool helper = false;                     // internal: this worker is a helper
+    std::string cpsat = "auto";              // auto | on | off
+    int cpsat_workers = 0;                   // CP-SAT threads (0: all but one, at most 16; its large-neighbourhood
+                                             // workers need them, and the local search keeps one thread)
+    Vertex cpsat_max_n = 20000;              // cpsat=auto: only graphs with at most this many vertices,
+    std::size_t cpsat_max_m = 100000;        //   at most this many arcs, and not symmetric (see ap_sym_threshold)
+
     // baselines
     std::int64_t rdfs_steps = 0;             // restart after this many steps w/o improvement (0: 10*n)
     int ga_population = 100;                 // GAMM (Portugal et al. 2010)
@@ -86,7 +102,7 @@ struct SolverOptions
     // "pto_contest" (faithful to the 2016-2018 code: a fixed schedule with 0.1 s / 4 s stagnation
     // timers and 10 parameter sets, tuned for the 1-second Oracle MDC 2015 contest run; the timers do
     // not grow with time_limit). A preset resets the algorithmic options and keeps time_limit, seed
-    // and source.
+    // and source (and threads).
     void apply_preset(const std::string& name);
     // Applies "key=value"; throws on unknown keys.
     void set(const std::string& key, const std::string& value);
@@ -143,8 +159,17 @@ struct SolveResult
     double sym_ratio = 0;           // fraction of positive-weight arcs u->v with matching v->u of equal weight
     bool has_negative = false;      // whether the searched graph has any negative-weight arc
     ApReport ap;
-    bool proven_optimal = false;    // the best path reached the certified AP bound (of the whole problem)
+    bool proven_optimal = false;    // the best path reached a certified bound (AP or CP-SAT) of the whole problem
+    int threads = 1;                // threads used (portfolio workers + CP-SAT threads)
+    int ls_workers = 1;             // local-search workers
+    std::vector<Weight> worker_best; // best path value found by each local-search worker
+    std::vector<std::string> worker_roles;
+    CpsatResult cpsat;              // cpsat.status empty: CP-SAT did not run
+    int cpsat_workers = 0;
 };
+
+// opt.threads resolved: 0 means all hardware threads
+[[nodiscard]] int resolved_threads(const SolverOptions& opt);
 
 SolveResult solve(const Digraph& g, const SolverOptions& opt);
 

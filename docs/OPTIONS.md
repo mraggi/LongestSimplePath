@@ -12,12 +12,12 @@ Rooted variant (`--source s`): paths must start at s. The graph is restricted to
 
 ## Presets
 
-* `--preset auto` (**the default**, with `--time 10`) — for a user who knows nothing about the graph: it decides at run time, from quick probes and from stagnation, how to spend the time limit. Its rules are below.
+* `--preset auto` (**the default**, with `--time 10` and all hardware threads) — for a user who knows nothing about the graph: it decides at run time, from quick probes and from stagnation, how to spend the time limit, and uses the threads it is given (`--threads`). Its rules are below.
 * `--preset ap_pto` — fixed specialist (`--preset pto_ils` + `ap_init=1`, `ap_mode=always`, `ap_time_frac=1`, `dfs_first=0`, `escalate_ils=0`, `ap_restarts=0`): solves the exact assignment relaxation to completion first, patches its cycles, runs guided DFS, and improves the better start with fixed-window (`ils_keep=0.5`) PTO-ILS.
 * `--preset pto_ils` — pure combinatorial specialist (`ap_init=0`, `ap_mode=off`): `method=ils`, `border=dfs`, `heavy_first=1`, `symmetric_in=1`, `in_score_typo=0`, `faithful_backward_greedy=0`, `largest_wcc=0`, `skip_block=1`, `min_free=1`, `dfs_steps=100000` without time rule, `pto_passes=3` without time rule.
 * `--preset pto_contest` — the 2016–2018 method (`method=classic` with the values in the table below, faithful to the 2018 version of this code, commit 7bc5804). Its schedule was tuned for the Oracle MDC 2015 contest, which allowed exactly 1 second on one graph: 10 parameter sets, DFS bursts stopped after 0.1 s and PTO searches after 4 s without improvement. These timers do not grow with `--time`, so with long time limits or on very large graphs it says little about what the PTO local search can do; `pto_ils` is the same local search with an anytime schedule. Kept to reproduce the 2016 preprint.
 
-A preset resets all algorithmic options while preserving `--time`, `--seed`, and `--source`; pass `--preset` before any `--set key=value` overrides.
+A preset resets all algorithmic options while preserving `--time`, `--seed`, `--source` and `--threads`; pass `--preset` before any `--set key=value` overrides.
 
 ### The rules of `auto`
 
@@ -37,6 +37,14 @@ A preset resets all algorithmic options while preserving `--time`, `--seed`, and
    * every 3rd stagnant round, if the relaxation was useful (solved, graph not symmetric, patched path at least ¼ of the best path or negative weights present), it re-solves the assignment problem with randomly perturbed weights (0–25 % jitter), patches it, and continues from that path (`ap_restarts`). This is skipped if such restarts have already used 20 % of the elapsed time, or if the first auction took more than 5 % of the remaining time;
    * otherwise every 5th stagnant round, the piece is replaced by a fresh depth-first search;
    * every 4th round the neighbour order of the DFS changes.
+
+**Threads** (`--threads K`, default: all hardware threads; `--threads 1` is exactly the sequential schedule above):
+
+5. **CP-SAT alongside** (only if compiled in): on a graph with at most 20 000 vertices (`cpsat_max_n`) and 10⁵ arcs (`cpsat_max_m`) that is not symmetric (fewer than 90 % of the positive arcs reciprocated with the same weight, whether or not a start vertex is given), CP-SAT solves the exact circuit model from the start with all threads but one, at most 16 (`cpsat_workers`). It gets no starting path: in our tests a hint from the local search often made it worse. On such graphs, given enough time, it is often the strongest method (proving optimality within seconds on many of them), and on symmetric or larger graphs it is hopeless, which is why it is not started there.
+6. **Helpers**: the threads not given to CP-SAT (`ls_threads`) wait until the first local search on the starting path has ended, then run more rounds of step 4 from the best path so far, each with its own seed.
+7. **Sharing**: every path found by any thread (CP-SAT included) goes to a shared incumbent; after every round each local-search thread continues from it if it is heavier (`share_after`). When a path reaches a certified bound (the assignment relaxation or CP-SAT's), all threads stop.
+
+We also tried independent searches with different seeds and searches with random DFS orders or other orders of the free vertices; they were no better than the helpers. On the benchmark with 8 threads at 60 s against one thread, CP-SAT alongside is what makes the difference: on small directed graphs it gains up to 31 % (the Bitcoin graphs) and often proves optimality. The helpers change the result by −0.5 % to +1.3 %. On graphs with 2·10⁴ or more vertices where CP-SAT does not run, the first local search often takes the whole time limit, so the other threads stay idle. Memory: CP-SAT with 16 threads used up to 7 GB on a graph with 8·10⁴ arcs.
 
 The constants were chosen while looking at the benchmark results (`benchmarks/`).
 
@@ -78,14 +86,20 @@ The column gives the value under `--preset pto_contest`; the presets `auto`, `ap
 | `dfs_first`, `dfs_time_frac` | 0, 0.05 | run initial quick DFS safety net before AP (`auto`: 1), capped at `dfs_time_frac * time` (extended up to $0.25 \cdot T$ if AP is skipped or collapses into symmetric 2-cycles) |
 | `escalate_ils`, `ap_restarts` | 0, 0 | multi-scale ILS window schedule + fresh DFS restarts (`auto`: 1), and stagnation-triggered randomized/perturbed-AP + cycle-patching restarts (`auto`: 1) |
 | `ils_rounds` | 0 | ILS: stop after this many rounds (0 = only the time limit) |
+| `threads` (`--threads`) | 0 | method `ils`: threads (0 = all hardware threads, 1 = sequential) |
+| `ls_threads` | 0 | local-search threads, i.e. worker 0 plus helpers (0 = all threads not given to CP-SAT) |
+| `share_after`, `share_reset` | -1, 0 | a local-search thread continues from the shared incumbent if heavier: after every round (-1), after k rounds without improvement (k), never (0); whether adopting it restarts the stagnation count |
+| `cpsat` | `auto` | `auto` (small non-symmetric graphs, if compiled in), `on` (always; error if not compiled in), `off` |
+| `cpsat_workers` | 0 | CP-SAT threads (0 = all threads but one, at most 16) |
+| `cpsat_max_n`, `cpsat_max_m` | 20000, 100000 | `cpsat=auto`: largest graph handed to CP-SAT |
 | `rdfs_steps` | 0 (=10n) | rdfs restart rule |
 | `ga_population`, `ga_elite`, `ga_stagnation` | 100, 0.05, 15 | GAMM |
 
-Determinism: with `--time 0` and only step-based stopping rules (`dfs_seconds=0 dfs_steps=K pto_seconds=0 pto_passes=K`) a run is a deterministic function of the graph, the options and `--seed` (unit test `WorkBasedRunsAreDeterministic`). Time-based rules make the amount of work machine dependent.
+Determinism: with `--threads 1`, `--time 0` and only step-based stopping rules (`dfs_seconds=0 dfs_steps=K pto_seconds=0 pto_passes=K`) a run is a deterministic function of the graph, the options and `--seed` (unit test `WorkBasedRunsAreDeterministic`). Time-based rules make the amount of work machine dependent.
 
 ## Output of `lsp solve`
 
-One JSON object: `value`, `num_vertices_path`, `check` (`ok` or the reason the internal checker rejected the path), `work_n`/`work_m` (graph actually searched), `read_seconds`, `preprocess_seconds`, `total_seconds`, counters (`dfs_steps`, `openings`, `open_passes`, `open_improvements`, `dp_vertices`, `sort_ops`, `pto_searches`, `restarts`), all `options`, `trajectory` = list of `[seconds since start of solve, value]` at every improvement, the assignment relaxation (`ap_*` fields, `proven_optimal`), and `path` with `--print-path` (vertex ids of the input file). Exit status 1 if the internal check fails.
+One JSON object: `value`, `num_vertices_path`, `check` (`ok` or the reason the internal checker rejected the path), `work_n`/`work_m` (graph actually searched), `read_seconds`, `preprocess_seconds`, `total_seconds`, counters (`dfs_steps`, `openings`, `open_passes`, `open_improvements`, `dp_vertices`, `sort_ops`, `pto_searches`, `restarts`), all `options`, threads (`threads`, `ls_workers`, `worker_best` and `worker_roles` per local-search thread, `cpsat_available`; if CP-SAT ran: `cpsat_workers`, `cpsat_status`, `cpsat_value`, `cpsat_bound`, `cpsat_solutions`, `cpsat_seconds`, `cpsat_build_seconds`), `trajectory` = list of `[seconds since start of solve, value]` at every improvement, the assignment relaxation (`ap_*` fields, `proven_optimal`), and `path` with `--print-path` (vertex ids of the input file). Exit status 1 if the internal check fails.
 
 `lsp ap GRAPH [--source s] [--path-out FILE]` solves only the relaxation and the patching and prints the bound and the patched path's weight.
 
