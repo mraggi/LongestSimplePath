@@ -3,8 +3,8 @@ chengyu	literature	4938	27417		959	CP-SAT	959	CP-SAT	yes	certificates/chengyu.pa
 ca_grqc	literature	5242	28980		2192	this program	4157	condensation bound	no	
 gnutella04	literature	10876	39994		3739	this program	3739	assignment bound	yes	certificates/gnutella04.path.gz
 gnutella06	literature	8717	31525		2772	this program	2772	assignment bound	yes	certificates/gnutella06.path.gz
-bitcoin_alpha	literature	3783	24186		4880	this program	6560	CP-SAT	no	
-bitcoin_otc	literature	5881	35592		7152	this program	9662	assignment bound	no	
+bitcoin_alpha	literature	3783	24186		4880	this program	4880	CP-SAT	yes	certificates/bitcoin_alpha.path.gz
+bitcoin_otc	literature	5881	35592		7152	this program	9308	CP-SAT	no	
 oracle_movies	literature	13313	105619		43091	this program	43167	assignment bound	no	
 taio_broughton	literature	134	268		1556	CP-SAT	1556	CP-SAT	yes	certificates/taio_broughton.path.gz
 taio_cumberland	literature	74	146		1060	CP-SAT	1060	CP-SAT	yes	certificates/taio_cumberland.path.gz
@@ -12,8 +12,8 @@ go_2097151	go	2059	10206	0	882	literature	882	literature	yes	certificates/go_209
 go_268435455	go	6305	34992	0	2032	literature	2032	literature	yes	certificates/go_268435455.path.gz
 go_33150580	go	5865	33504	0	1560	literature	1560	literature	yes	
 go_6466304	go	3457	22464	0	3256	literature	3256	literature	yes	
-go_2168480	go	2401	16320	0	2400	literature	2400	literature	yes	
-go_272804608	go	6649	50592	0	6648	literature	6648	literature	yes	
+go_2168480	go	2401	16320	0	2400	literature	2400	literature	yes	certificates/go_2168480.path.gz
+go_272804608	go	6649	50592	0	6648	literature	6648	literature	yes	certificates/go_272804608.path.gz
 go_68719476735	go	19171	118098	0	4590	literature	4590	literature	yes	
 go_816133056	go	12675	86200	0	4692	literature	4810	literature	no	
 go_816140800	go	9577	69984	0	9230	literature	9264	literature	no	
@@ -26,31 +26,31 @@ go_4135458444	go	17767	112572	0	3140	literature	3276	literature	no
 er3_u_2000	erdos-renyi	2000	5989		1677	CP-SAT	1677	CP-SAT	yes	certificates/er3_u_2000.path.gz
 er8_u_2000	erdos-renyi	2000	15967		1999	CP-SAT	1999	CP-SAT	yes	certificates/er8_u_2000.path.gz
 planted4_u_2000	planted-hamiltonian	2000	7987		1999	planted Hamiltonian path	1999	planted Hamiltonian path	yes	certificates/planted4_u_2000.path.gz
-rgg8_u_2000	random-geometric	2000	15584		1971	this program	1995	condensation bound	no	
+rgg8_u_2000	random-geometric	2000	15584		1974	this program	1995	condensation bound	no	certificates/rgg8_u_2000.path.gz
 grid_u_50x50	grid-maze	2012	6342		1784	this program	1865	CP-SAT	no	
-ba3_u_2000	scale-free	2000	6581		1283	this program	1340	CP-SAT	no	
-dagback_u_2000	dag-plus-back-arcs	2000	5890		849	CP-SAT	849	CP-SAT	yes	
-er3_w_2000	erdos-renyi	2000	5989		94421	CP-SAT	94421	CP-SAT	yes	
-er8_w_2000	erdos-renyi	2000	15967		160704	CP-SAT	160704	CP-SAT	yes	
-planted4_w_2000	planted-hamiltonian	2000	7987		130146	CP-SAT	130146	CP-SAT	yes	
-rgg8_w_2000	random-geometric	2000	15584		148231	this program	174803	CP-SAT	no	certificates/rgg8_w_2000.path.gz
-grid_w_50x50	grid-maze	2012	6342		96236	this program	128894	CP-SAT	no	certificates/grid_w_50x50.path.gz
-ba3_w_2000	scale-free	2000	6581		71238	this program	75026	CP-SAT	no	
-dagback_w_2000	dag-plus-back-arcs	2000	5890		47531	CP-SAT	47531	CP-SAT	yes	
+ba3_u_2000	scale-free	2000	6581		1283	this program	1283	CP-SAT	yes	certificates/ba3_u_2000.path.gz
+dagback_u_2000	dag-plus-back-arcs	2000	5890		849	CP-SAT	849	CP-SAT	yes	certificates/dagback_u_2000.path.gz
+er3_w_2000	erdos-renyi	2000	5989		94421	CP-SAT	94421	CP-SAT	yes	certificates/er3_w_2000.path.gz
+er8_w_2000	erdos-renyi	2000	15967		160704	CP-SAT	160704	CP-SAT	yes	certificates/er8_w_2000.path.gz
+planted4_w_2000	planted-hamiltonian	2000	7987		130146	CP-SAT	130146	CP-SAT	yes	certificates/planted4_w_2000.path.gz
+rgg8_w_2000	random-geometric	2000	15584		149745	this program	174803	CP-SAT	no	
+grid_w_50x50	grid-maze	2012	6342		96737	this program	128894	CP-SAT	no	certificates/grid_w_50x50.path.gz
+ba3_w_2000	scale-free	2000	6581		71238	this program	71238	CP-SAT	yes	certificates/ba3_w_2000.path.gz
+dagback_w_2000	dag-plus-back-arcs	2000	5890		47531	CP-SAT	47531	CP-SAT	yes	certificates/dagback_w_2000.path.gz
 er3_u_20000	erdos-renyi	20000	59996		16626	this program	16677	assignment bound	no	certificates/er3_u_20000.path.gz
 er8_u_20000	erdos-renyi	20000	159960		19987	this program	19987	condensation bound	yes	certificates/er8_u_20000.path.gz
-planted4_u_20000	planted-hamiltonian	20000	79989		19999	planted Hamiltonian path	19999	planted Hamiltonian path	yes	
+planted4_u_20000	planted-hamiltonian	20000	79989		19999	planted Hamiltonian path	19999	planted Hamiltonian path	yes	certificates/planted4_u_20000.path.gz
 rgg8_u_20000	random-geometric	20000	159020		19467	this program	19955	condensation bound	no	
 grid_u_158x158	grid-maze	19931	63256		17115	this program	19536	assignment bound	no	
 ba3_u_20000	scale-free	20000	65928		11938	this program	13542	assignment bound	no	certificates/ba3_u_20000.path.gz
-dagback_u_20000	dag-plus-back-arcs	20000	59363		7208	this program	8928	assignment bound	no	
+dagback_u_20000	dag-plus-back-arcs	20000	59363		7261	this program	8928	assignment bound	no	certificates/dagback_u_20000.path.gz
 er3_w_20000	erdos-renyi	20000	59996		941801	this program	944767	assignment bound	no	
 er8_w_20000	erdos-renyi	20000	159960		1597096	this program	1598929	assignment bound	no	certificates/er8_w_20000.path.gz
 planted4_w_20000	planted-hamiltonian	20000	79989		1306176	this program	1308835	assignment bound	no	
-rgg8_w_20000	random-geometric	20000	159020		1352819	this program	1759628	assignment bound	no	
+rgg8_w_20000	random-geometric	20000	159020		1352819	this program	1759628	assignment bound	no	certificates/rgg8_w_20000.path.gz
 grid_w_158x158	grid-maze	19931	63256		923373	this program	1305494	assignment bound	no	certificates/grid_w_158x158.path.gz
 ba3_w_20000	scale-free	20000	65928		664284	this program	756152	assignment bound	no	certificates/ba3_w_20000.path.gz
-dagback_w_20000	dag-plus-back-arcs	20000	59363		418360	this program	505482	assignment bound	no	
+dagback_w_20000	dag-plus-back-arcs	20000	59363		424206	this program	505482	assignment bound	no	certificates/dagback_w_20000.path.gz
 er3_u_200000	erdos-renyi	200000	599988		166506	this program	166614	assignment bound	no	certificates/er3_u_200000.path.gz
 planted4_u_200000	planted-hamiltonian	200000	799990		199999	planted Hamiltonian path	199999	planted Hamiltonian path	yes	
 grid_u_500x500	grid-maze	199979	638572		116484	this program	195912	assignment bound	no	certificates/grid_u_500x500.path.gz
@@ -78,34 +78,34 @@ go_253158749555917124	go-open	407501	3538188	0	68392	this program	109136	literat
 go_541243891326517248	go-open	480897	3987024	0	30860	this program	40892	literature	no	certificates/go_541243891326517248.path.gz
 go_542232239771271200	go-open	474585	3956640	0	32878	literature	46040	literature	no	
 go_542232240836624416	go-open	475001	3957424	0	32496	this program	45560	literature	no	
-er3_u_2000_h	heldout-erdos-renyi	2000	5994		1663	this program	1663	assignment bound	yes	
-er8_u_2000_h	heldout-erdos-renyi	2000	15957		1999	this program	1999	assignment bound	yes	
-planted4_u_2000_h	heldout-planted-hamiltonian	2000	7987		1999	planted Hamiltonian path	1999	planted Hamiltonian path	yes	
-rgg8_u_2000_h	heldout-random-geometric	2000	15244		1966	this program	1999	assignment bound	no	
-grid_u_50x50_h	heldout-grid-maze	2031	6442		1810	this program	1986	assignment bound	no	
-ba3_u_2000_h	heldout-scale-free	2000	6589		1228	this program	1368	CP-SAT	no	
-dagback_u_2000_h	heldout-dag-plus-back-arcs	2000	5909		903	this program	903	CP-SAT	yes	
-er3_w_2000_h	heldout-erdos-renyi	2000	5994		94309	this program	94438	assignment bound	no	
-er8_w_2000_h	heldout-erdos-renyi	2000	15957		161355	this program	161355	CP-SAT	yes	
-planted4_w_2000_h	heldout-planted-hamiltonian	2000	7987		129151	this program	129360	assignment bound	no	
-rgg8_w_2000_h	heldout-random-geometric	2000	15244		143433	this program	172833	assignment bound	no	
-grid_w_50x50_h	heldout-grid-maze	2031	6442		99211	this program	131918	assignment bound	no	
-ba3_w_2000_h	heldout-scale-free	2000	6589		68165	this program	75944	CP-SAT	no	
-dagback_w_2000_h	heldout-dag-plus-back-arcs	2000	5909		51768	this program	52127	CP-SAT	no	
+er3_u_2000_h	heldout-erdos-renyi	2000	5994		1663	this program	1663	assignment bound	yes	certificates/er3_u_2000_h.path.gz
+er8_u_2000_h	heldout-erdos-renyi	2000	15957		1999	this program	1999	assignment bound	yes	certificates/er8_u_2000_h.path.gz
+planted4_u_2000_h	heldout-planted-hamiltonian	2000	7987		1999	planted Hamiltonian path	1999	planted Hamiltonian path	yes	certificates/planted4_u_2000_h.path.gz
+rgg8_u_2000_h	heldout-random-geometric	2000	15244		1971	this program	1999	assignment bound	no	certificates/rgg8_u_2000_h.path.gz
+grid_u_50x50_h	heldout-grid-maze	2031	6442		1820	this program	1986	assignment bound	no	certificates/grid_u_50x50_h.path.gz
+ba3_u_2000_h	heldout-scale-free	2000	6589		1294	this program	1294	CP-SAT	yes	certificates/ba3_u_2000_h.path.gz
+dagback_u_2000_h	heldout-dag-plus-back-arcs	2000	5909		903	this program	903	CP-SAT	yes	certificates/dagback_u_2000_h.path.gz
+er3_w_2000_h	heldout-erdos-renyi	2000	5994		94367	this program	94367	CP-SAT	yes	certificates/er3_w_2000_h.path.gz
+er8_w_2000_h	heldout-erdos-renyi	2000	15957		161355	this program	161355	CP-SAT	yes	certificates/er8_w_2000_h.path.gz
+planted4_w_2000_h	heldout-planted-hamiltonian	2000	7987		129317	this program	129317	CP-SAT	yes	certificates/planted4_w_2000_h.path.gz
+rgg8_w_2000_h	heldout-random-geometric	2000	15244		144612	this program	172833	assignment bound	no	certificates/rgg8_w_2000_h.path.gz
+grid_w_50x50_h	heldout-grid-maze	2031	6442		100879	this program	131918	assignment bound	no	certificates/grid_w_50x50_h.path.gz
+ba3_w_2000_h	heldout-scale-free	2000	6589		71538	this program	71538	CP-SAT	yes	certificates/ba3_w_2000_h.path.gz
+dagback_w_2000_h	heldout-dag-plus-back-arcs	2000	5909		51803	this program	51803	CP-SAT	yes	certificates/dagback_w_2000_h.path.gz
 er3_u_20000_h	heldout-erdos-renyi	20000	59994		16656	this program	16734	assignment bound	no	
-er8_u_20000_h	heldout-erdos-renyi	20000	159959		19961	this program	19983	assignment bound	no	
-planted4_u_20000_h	heldout-planted-hamiltonian	20000	79991		19999	planted Hamiltonian path	19999	planted Hamiltonian path	yes	
-rgg8_u_20000_h	heldout-random-geometric	20000	158544		19427	this program	19992	assignment bound	no	
-grid_u_158x158_h	heldout-grid-maze	19918	63074		16776	this program	19416	assignment bound	no	
-ba3_u_20000_h	heldout-scale-free	20000	66152		11691	this program	13438	assignment bound	no	
-dagback_u_20000_h	heldout-dag-plus-back-arcs	20000	59331		7354	this program	8941	assignment bound	no	
-er3_w_20000_h	heldout-erdos-renyi	20000	59994		945682	this program	951074	assignment bound	no	
-er8_w_20000_h	heldout-erdos-renyi	20000	159959		1591267	this program	1596783	assignment bound	no	
-planted4_w_20000_h	heldout-planted-hamiltonian	20000	79991		1300396	this program	1305469	assignment bound	no	
-rgg8_w_20000_h	heldout-random-geometric	20000	158544		1339891	this program	1763526	assignment bound	no	
-grid_w_158x158_h	heldout-grid-maze	19918	63074		903109	this program	1300970	assignment bound	no	
-ba3_w_20000_h	heldout-scale-free	20000	66152		650226	this program	755577	assignment bound	no	
-dagback_w_20000_h	heldout-dag-plus-back-arcs	20000	59331		419999	this program	504253	assignment bound	no	
+er8_u_20000_h	heldout-erdos-renyi	20000	159959		19961	this program	19983	assignment bound	no	certificates/er8_u_20000_h.path.gz
+planted4_u_20000_h	heldout-planted-hamiltonian	20000	79991		19999	planted Hamiltonian path	19999	planted Hamiltonian path	yes	certificates/planted4_u_20000_h.path.gz
+rgg8_u_20000_h	heldout-random-geometric	20000	158544		19432	this program	19992	assignment bound	no	certificates/rgg8_u_20000_h.path.gz
+grid_u_158x158_h	heldout-grid-maze	19918	63074		16778	this program	19416	assignment bound	no	certificates/grid_u_158x158_h.path.gz
+ba3_u_20000_h	heldout-scale-free	20000	66152		11691	this program	13438	assignment bound	no	certificates/ba3_u_20000_h.path.gz
+dagback_u_20000_h	heldout-dag-plus-back-arcs	20000	59331		7501	this program	8941	assignment bound	no	certificates/dagback_u_20000_h.path.gz
+er3_w_20000_h	heldout-erdos-renyi	20000	59994		946787	this program	951074	assignment bound	no	certificates/er3_w_20000_h.path.gz
+er8_w_20000_h	heldout-erdos-renyi	20000	159959		1591267	this program	1596783	assignment bound	no	certificates/er8_w_20000_h.path.gz
+planted4_w_20000_h	heldout-planted-hamiltonian	20000	79991		1300396	this program	1305469	assignment bound	no	certificates/planted4_w_20000_h.path.gz
+rgg8_w_20000_h	heldout-random-geometric	20000	158544		1344963	this program	1763526	assignment bound	no	certificates/rgg8_w_20000_h.path.gz
+grid_w_158x158_h	heldout-grid-maze	19918	63074		903109	this program	1300970	assignment bound	no	certificates/grid_w_158x158_h.path.gz
+ba3_w_20000_h	heldout-scale-free	20000	66152		650226	this program	755577	assignment bound	no	certificates/ba3_w_20000_h.path.gz
+dagback_w_20000_h	heldout-dag-plus-back-arcs	20000	59331		427748	this program	504253	assignment bound	no	certificates/dagback_w_20000_h.path.gz
 gnutella31	large-snap	62586	147892		11111	this program	11157	assignment bound	no	certificates/gnutella31.path.gz
 slashdot_sign	large-snap	82140	549202		10976	this program	19628	assignment bound	no	certificates/slashdot_sign.path.gz
 epinions_sign	large-snap	131828	840799		15310	this program	30662	assignment bound	no	certificates/epinions_sign.path.gz
@@ -118,16 +118,16 @@ rgg8_w_500000	large-synth	500000	3991474		14317752	this program	44091302	assignm
 grid_w_1000x1000	large-synth	800265	2559262		9765169	this program	52511808	assignment bound	no	certificates/grid_w_1000x1000.path.gz
 er3_w_1000000	large-synth	1000000	2999992		47371322	this program	47419533	assignment bound	no	certificates/er3_w_1000000.path.gz
 planted4_u_1000000	large-synth	1000000	3999982		999999	planted Hamiltonian path	999999	planted Hamiltonian path	yes	
-chengyu_s2	rooted	4938	27417	2	953	this program	953	assignment bound	yes	
-oracle_movies_s1	rooted	13313	105619	1	42793	this program	42837	assignment bound	no	
-gnutella04_s0	rooted	10876	39994	0	3725	this program	3727	assignment bound	no	
-bitcoin_alpha_s1	rooted	3783	24186	1	3698	this program	5884	CP-SAT	no	
-ca_grqc_s0	rooted	5242	28980	0	2167	this program	3376	CP-SAT	no	
-taio_broughton_s0	rooted	134	268	0	1556	this program	1556	CP-SAT	yes	
-er3_u_20000_s1	rooted	20000	59996	1	16620	this program	16671	assignment bound	no	
-er8_w_2000_s0	rooted	2000	15967	0	160409	this program	160568	assignment bound	no	
-planted4_u_20000_s0	rooted	20000	79989	0	19921	this program	19999	assignment bound	no	
-rgg8_w_20000_s0	rooted	20000	159020	0	1332297	this program	1757403	assignment bound	no	
-grid_u_158x158_s3	rooted	19931	63256	3	16905	this program	19511	assignment bound	no	
-ba3_u_20000_s0	rooted	20000	65928	0	11926	this program	13512	assignment bound	no	
-dagback_w_20000_s0	rooted	20000	59363	0	247060	this program	267430	assignment bound	no	
+chengyu_s2	rooted	4938	27417	2	953	this program	953	assignment bound	yes	certificates/chengyu_s2.path.gz
+oracle_movies_s1	rooted	13313	105619	1	42793	this program	42793	CP-SAT	yes	certificates/oracle_movies_s1.path.gz
+gnutella04_s0	rooted	10876	39994	0	3725	this program	3727	assignment bound	no	certificates/gnutella04_s0.path.gz
+bitcoin_alpha_s1	rooted	3783	24186	1	4852	this program	4852	CP-SAT	yes	certificates/bitcoin_alpha_s1.path.gz
+ca_grqc_s0	rooted	5242	28980	0	2183	this program	3376	CP-SAT	no	certificates/ca_grqc_s0.path.gz
+taio_broughton_s0	rooted	134	268	0	1556	this program	1556	CP-SAT	yes	certificates/taio_broughton_s0.path.gz
+er3_u_20000_s1	rooted	20000	59996	1	16620	this program	16671	assignment bound	no	certificates/er3_u_20000_s1.path.gz
+er8_w_2000_s0	rooted	2000	15967	0	160560	this program	160560	CP-SAT	yes	certificates/er8_w_2000_s0.path.gz
+planted4_u_20000_s0	rooted	20000	79989	0	19921	this program	19999	assignment bound	no	certificates/planted4_u_20000_s0.path.gz
+rgg8_w_20000_s0	rooted	20000	159020	0	1333408	this program	1757403	assignment bound	no	certificates/rgg8_w_20000_s0.path.gz
+grid_u_158x158_s3	rooted	19931	63256	3	16907	this program	19511	assignment bound	no	certificates/grid_u_158x158_s3.path.gz
+ba3_u_20000_s0	rooted	20000	65928	0	11926	this program	13414	CP-SAT	no	certificates/ba3_u_20000_s0.path.gz
+dagback_w_20000_s0	rooted	20000	59363	0	247060	this program	265523	CP-SAT	no	certificates/dagback_w_20000_s0.path.gz
