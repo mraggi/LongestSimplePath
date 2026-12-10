@@ -56,6 +56,21 @@ struct SolverOptions
     std::string local_search = "pto";      // ils: pto (gap openings) | rot (baseline: Posa rotations, extensions and
                                              //   insertions of one or two free vertices; symmetric unrooted graphs only)
     std::int64_t rot_max = 2000;             // rot: rotations without improvement before the local search stops
+                                             // re: rotation-extension (directed rotations, Posa rotations on symmetric
+                                             //   graphs, extensions, insertions; any digraph); pto+re: re after pto
+    std::int64_t re_max = 5000;              // re: rotations without a heavier path before the local search stops
+    double re_temp = 0.3;                    // re: a rotation losing d is accepted w.p. exp(-d / (re_temp * mean arc weight))
+    bool re_cool = false;                    // re: the temperature halves every re_max / 4 rotations without a heavier path
+    bool re_polish = false;                  // pto+re, weighted graphs: arc-exchange polish (segment swaps; 2-opt if symmetric)
+    std::int64_t re_cand = 10;               // re_polish: candidate arcs per vertex (the heaviest out- and in-arcs)
+    // 2026-12-08: Lin-Kernighan with kicks (iterated LK) after rotation-extension, on weighted fully symmetric unrooted
+    // graphs (a travelling-salesman problem on the path's vertices plus a dummy vertex); stops after lk_stall times
+    // the path length kicks without a heavier path
+    bool lk = false;
+    std::int64_t lk_depth = 50;              // lk: moves per Lin-Kernighan chain
+    double lk_stall = 1;                     // lk: kicks without improvement, as a multiple of the path length
+    std::int64_t lk_seg = 50;                // lk: the two segments of a kick (double bridge) have 1..lk_seg vertices
+    std::int64_t lk_maxrev = 0;              // lk: skip moves that reverse more than this many path vertices (0: no limit)
 
     // ILS (modern schedule) and adaptive AP/DFS scheduling: see solver.cpp
     double ils_keep_fraction = 0.5;          // fraction of the path kept when perturbing
@@ -90,7 +105,10 @@ struct SolverOptions
     int cpsat_workers = 0;                   // CP-SAT threads (0: all but one, at most 16; its large-neighbourhood
                                              // workers need them, and the local search keeps one thread)
     Vertex cpsat_max_n = 20000;              // cpsat=auto: only graphs with at most this many vertices,
-    std::size_t cpsat_max_m = 100000;        //   at most this many arcs, and not symmetric (see ap_sym_threshold)
+    std::size_t cpsat_max_m = 100000;        //   at most this many arcs
+    double cpsat_probation = 0.5;            // symmetric graphs (rho >= ap_sym_threshold): CP-SAT runs on probation; at this
+                                             //   fraction of T it is stopped (its threads become helpers) if its best path is
+    double cpsat_probation_ratio = 0.5;      //   below this ratio times the incumbent; cpsat_probation = 0: no CP-SAT there
 
     // baselines
     std::int64_t rdfs_steps = 0;             // restart after this many steps w/o improvement (0: 10*n)
@@ -157,6 +175,8 @@ struct SolveResult
     OpenStats open;
     std::int64_t pto_searches = 0;
     std::int64_t restarts = 0;
+    std::int64_t lk_kicks = 0;        // lk_search: kicks (double bridges) tried
+    std::int64_t lk_improvements = 0; // lk_search: kicks that led to a heavier tour
     Vertex work_vertices = 0;       // vertices of the graph actually searched
     std::size_t work_edges = 0;
     double sym_ratio = 0;           // fraction of positive-weight arcs u->v with matching v->u of equal weight
@@ -169,6 +189,7 @@ struct SolveResult
     std::vector<std::string> worker_roles;
     CpsatResult cpsat;              // cpsat.status empty: CP-SAT did not run
     int cpsat_workers = 0;
+    bool cpsat_dismissed = false;   // CP-SAT ran on probation and was stopped; its threads became helpers
 };
 
 // opt.threads resolved: 0 means all hardware threads

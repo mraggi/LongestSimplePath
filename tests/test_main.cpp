@@ -369,6 +369,51 @@ TEST(Solver, AllMethodsReturnValidPathsAndClassicIsOptimalOnTinyGraphs)
     EXPECT_GE(optimal, 36);
 }
 
+namespace {
+// a random undirected graph as a symmetric digraph (both arcs of an edge, one weight)
+Digraph random_symmetric(Vertex n, double p, Rng& rng, Weight maxw)
+{
+    std::vector<Edge> es;
+    for (Vertex u = 0; u < n; ++u)
+        for (Vertex v = u + 1; v < n; ++v)
+            if (rng.uniform01() < p)
+            {
+                const Weight w = rng.between(1, maxw);
+                es.push_back({u, v, w});
+                es.push_back({v, u, w});
+            }
+    return {n, es};
+}
+} // namespace
+
+// Lin-Kernighan with kicks (lk): on sparse graphs a kick creates missing edges (penalised), which must never reach the
+// returned path; on small graphs it should find the optimum
+TEST(Solver, LinKernighanPathsAreValidOnSymmetricWeightedGraphs)
+{
+    Rng rng(20261208);
+    int optimal = 0;
+    for (int t = 0; t < 20; ++t)
+    {
+        const bool small = t % 2 == 0;
+        const auto n = static_cast<Vertex>(small ? rng.between(8, 10) : rng.between(60, 200));
+        auto g = random_symmetric(n, small ? 0.6 : 0.08, rng, 100);
+        SolverOptions o;
+        o.apply_preset("auto");
+        o.threads = 1;
+        o.lk = true;
+        o.seed = static_cast<std::uint64_t>(t);
+        o.time_limit = 0.3;
+        auto r = solve(g, o);
+        auto chk = check_path(g, r.best.vertices, r.best.value);
+        EXPECT_TRUE(chk.ok) << t << ": " << chk.message;
+        if (small && r.best.value == brute_force(g))
+            ++optimal;
+        if (!small)
+            EXPECT_GT(r.lk_kicks, 0) << t;
+    }
+    EXPECT_GE(optimal, 9);
+}
+
 TEST(Solver, RootedVariantStartsAtSource)
 {
     Rng rng(21);
@@ -673,6 +718,7 @@ TEST(Solver, AdaptiveScheduleDetectsSymmetryAndRespectsUserOverrides)
     // 1. Static auto mode with ap_skip_min_edges lowered to 10 skips AP automatically on symmetric graph
     SolverOptions o1;
     o1.set("preset", "auto");
+    o1.threads = 1; // the sequential schedule (with spare threads, CP-SAT on probation may prove optimality first)
     o1.set("ap_mode", "auto");
     o1.set("ap_skip_min_edges", "10");
     o1.set("ils_rounds", "2");
@@ -686,6 +732,7 @@ TEST(Solver, AdaptiveScheduleDetectsSymmetryAndRespectsUserOverrides)
     // 2. Default probe mode finishes tiny 6x6 grid inside probe and also runs valid perturbed-AP / ILS
     SolverOptions op;
     op.time_limit = 0.2;
+    op.threads = 1;
     auto rp = solve(g, op);
     EXPECT_TRUE(rp.ap.ran && rp.ap.solved && rp.ap.certified);
     EXPECT_TRUE(check_path(g, rp.best.vertices, rp.best.value).ok);
@@ -789,7 +836,7 @@ TEST(CPSAT, CircuitModelIsExactOnTinyGraphs)
     }
 }
 
-TEST(CPSAT, AutoSkipsSymmetricGraphsRootedOrNot)
+TEST(CPSAT, SymmetricGraphsOnProbationRootedOrNot)
 {
     if (!cpsat_available())
         GTEST_SKIP() << "built without CP-SAT";
@@ -810,14 +857,22 @@ TEST(CPSAT, AutoSkipsSymmetricGraphsRootedOrNot)
     Digraph g(64, es);
     for (Vertex s : {kNoVertex, Vertex{0}})
     {
+        // default: CP-SAT runs on probation on a small symmetric graph (all spare threads)
         SolverOptions o;
         o.time_limit = 0.3;
         o.threads = 3;
         o.source = s;
         auto r = solve(g, o);
-        EXPECT_EQ(r.cpsat_workers, 0) << "source " << s;
-        EXPECT_EQ(r.ls_workers, 3);
+        EXPECT_EQ(r.cpsat_workers, 2) << "source " << s;
+        EXPECT_EQ(r.ls_workers, 1);
         EXPECT_TRUE(check_path(g, r.best.vertices, r.best.value, s != kNoVertex ? std::optional<Vertex>(s) : std::nullopt).ok);
+        // cpsat_probation = 0: no CP-SAT on symmetric graphs (the rule before 2026-12-07)
+        SolverOptions o0 = o;
+        o0.set("cpsat_probation", "0");
+        auto r0 = solve(g, o0);
+        EXPECT_EQ(r0.cpsat_workers, 0) << "source " << s;
+        EXPECT_EQ(r0.ls_workers, 3);
+        EXPECT_TRUE(check_path(g, r0.best.vertices, r0.best.value, s != kNoVertex ? std::optional<Vertex>(s) : std::nullopt).ok);
     }
 }
 

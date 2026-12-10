@@ -1,0 +1,11 @@
+name	family	n	m	weighted	source	known	sha256_16
+cyct_sym4_u	cycles-tune	2000	8000	no			fc1d3fa9f953cb5a
+cyct_sym8_w	cycles-tune	2000	16000	yes			59522616b3cfea70
+cyct_sym16_w	cycles-tune	2000	32000	yes			74857ac50750673c
+cyct_sym32_w	cycles-tune	2000	64000	yes			5c0573154bad0383
+cyct_sym64_w	cycles-tune	2000	128000	yes			9482af7f6d422b76
+cyct_recip050_w	cycles-tune	2000	16000	yes			08f89545ff9711ee
+cyct_recip075_u	cycles-tune	2000	16000	no			22f614fc051575c2
+cyct_recip085_w	cycles-tune	2000	16000	yes			9e637e44cfb8857a
+cyct_local003_w	cycles-tune	2000	15439	yes			5c513f7d792c8ca1
+cyct_local030_w	cycles-tune	2000	15300	yes			402d0e585f804e8c

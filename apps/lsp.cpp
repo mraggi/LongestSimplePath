@@ -212,7 +212,8 @@ int main(int argc, char** argv)
           << ", \"openings\": " << res.open.openings << ", \"open_passes\": " << res.open.passes
           << ", \"open_improvements\": " << res.open.improvements << ", \"dp_vertices\": " << res.open.dp_vertices
           << ", \"sort_ops\": " << res.open.sort_ops << ", \"pto_searches\": " << res.pto_searches
-          << ", \"restarts\": " << res.restarts;
+          << ", \"restarts\": " << res.restarts << ", \"lk_kicks\": " << res.lk_kicks
+          << ", \"lk_improvements\": " << res.lk_improvements;
         if (res.ap.skipped)
             o << ", \"ap_skipped\": true";
         if (res.ap.ran)
@@ -239,7 +240,7 @@ int main(int argc, char** argv)
         if (!res.cpsat.status.empty())
         {
             const auto& c = res.cpsat;
-            o << ", \"cpsat_workers\": " << res.cpsat_workers << ", \"cpsat_status\": \"" << c.status << "\", \"cpsat_value\": "
+            o << ", \"cpsat_workers\": " << res.cpsat_workers << ", \"cpsat_dismissed\": " << (res.cpsat_dismissed ? "true" : "false") << ", \"cpsat_status\": \"" << c.status << "\", \"cpsat_value\": "
               << (c.value == lsp::kNegInf ? std::string("null") : std::to_string(c.value)) << ", \"cpsat_bound\": "
               << (c.bound_valid ? std::to_string(c.bound) : std::string("null")) << ", \"cpsat_solutions\": " << c.solutions
               << ", \"cpsat_seconds\": " << c.seconds << ", \"cpsat_build_seconds\": " << c.build_seconds;
