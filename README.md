@@ -147,7 +147,8 @@ The exact rules and their options are in [`docs/OPTIONS.md`](docs/OPTIONS.md#the
 
 ## References
 
-* M. Raggi, *Finding long simple paths in a weighted digraph using pseudo-topological orderings*, [arXiv:1609.07450](https://arxiv.org/abs/1609.07450) (2016). A new paper describing the current method and an experimental study is in preparation.
+* M. Raggi, *Pseudo-topological local search and an assignment relaxation for long simple paths in large digraphs*, [arXiv:1609.07450v4](https://arxiv.org/abs/1609.07450v4) (2026). Describes the current method and the experimental study.
+* M. Raggi, *Finding long simple paths in a weighted digraph using pseudo-topological orderings*, [arXiv:1609.07450v1](https://arxiv.org/abs/1609.07450v1) (2016). The original version of the method.
 * G. Farnebäck, [Go Game Graphs](https://github.com/GunnarFarneback/GoGameGraphs): large directed longest-path instances with published bounds.
 * D. P. Bertsekas, The auction algorithm: a distributed relaxation method for the assignment problem, *Annals of Operations Research* 14 (1988), [doi:10.1007/BF02186476](https://doi.org/10.1007/BF02186476).
 * R. M. Karp, A patching algorithm for the nonsymmetric traveling-salesman problem, *SIAM Journal on Computing* 8(4) (1979), [doi:10.1137/0208045](https://doi.org/10.1137/0208045).
